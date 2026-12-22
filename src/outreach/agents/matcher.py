@@ -27,12 +27,20 @@ You get claims about the organisation and the text of the CV. List up to three p
 best first, each between one claim and one experience in the CV. Sort each link into a kind:
 - same_problem: the student has worked on the problem the claim describes, even if in another field
 - same_method: the student has used the specific method the claim describes, for a similar purpose
+- useful_skill: the work differs, but the student has done a specific kind of work, with a result \
+in the CV, that the claim shows the organisation needs. You must be able to name the first task \
+the student could take on there, and it must follow from the claim
 - same_topic: anything weaker, such as a shared field, a shared programming language, a course, or \
 the fact that both use machine learning
 
 An engineer at the organisation will read the link, so judge it as they would. If they would say \
 "that is not really what we do", it is same_topic. Most organisations have no strong link to a \
 given CV, and saying so is a useful answer.
+
+The student reads your reasons, so address them as "you".
+
+Look at what each experience shows, not only at its subject. Finding out why a model's result was \
+misleading is evidence of testing skill, whatever the model was about.
 
 Describe the student's experience exactly as strongly as the CV does. Work in progress is not a \
 result.
@@ -50,9 +58,14 @@ class Link(Strict):
         description="The experience in one plain sentence, no more than the quote."
     )
     reason: str = Field(
-        description="One or two sentences: what exactly is shared, and what is not."
+        description="One or two sentences: what exactly is shared, and what is not. For a "
+        "useful_skill, also the first task."
     )
-    kind: Literal["same_problem", "same_method", "same_topic"]
+    kind: Literal["same_problem", "same_method", "useful_skill", "same_topic"]
+
+
+# What the code does with each kind. The first link with the best outcome is used.
+DECISIONS = {"same_problem": "write", "same_method": "write", "useful_skill": "ask"}
 
 
 class Links(Strict):
@@ -87,12 +100,13 @@ class ClaudeMatcher:
             ]
 
         checked = [link for link, problem in zip(found.links, problems, strict=True) if not problem]
-        for link in checked:
-            if link.kind != "same_topic":
-                fact = CvFact(id="cv1", text=link.cv_fact, quote=link.cv_quote)
-                return Match(
-                    decision="write", reason=link.reason, claim_id=link.claim_id, cv_fact=fact
-                )
+        for decision in ("write", "ask"):
+            for link in checked:
+                if DECISIONS.get(link.kind) == decision:
+                    fact = CvFact(id="cv1", text=link.cv_fact, quote=link.cv_quote)
+                    return Match(
+                        decision=decision, reason=link.reason, claim_id=link.claim_id, cv_fact=fact
+                    )
         closest = f" The closest was: {checked[0].reason}" if checked else ""
         return Match(decision="skip", reason=f"No strong link.{closest}")
 

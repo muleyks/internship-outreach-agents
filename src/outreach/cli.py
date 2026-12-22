@@ -169,6 +169,8 @@ def _match(args: argparse.Namespace) -> int:
     if match.decision == "skip":
         print(f"Do not write.\n{match.reason}")
         return 0
+    if match.decision == "ask":
+        print("Medium link. You decide.\n")
     claim = next(claim for claim in research.claims if claim.id == match.claim_id)
     print(f'They: {claim.text}\n  "{claim.quote}"')
     print(f'You:  {match.cv_fact.text}\n  "{match.cv_fact.quote}"')

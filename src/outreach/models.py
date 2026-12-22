@@ -65,17 +65,20 @@ class Research(Strict):
 
 
 class Match(Strict):
-    """The link between one of their problems and one real experience, or a reason not to write."""
+    """The link between one of their problems and one real experience, or a reason not to write.
 
-    decision: Literal["write", "skip"]
+    "ask" means the link is real but not strong, so the user decides.
+    """
+
+    decision: Literal["write", "ask", "skip"]
     reason: str = Field(min_length=1)
     claim_id: str | None = None
     cv_fact: CvFact | None = None
 
     @model_validator(mode="after")
     def writing_needs_both_sides(self) -> Match:
-        if self.decision == "write" and not (self.claim_id and self.cv_fact):
-            raise ValueError("a 'write' decision needs both a claim and a CV fact")
+        if self.decision != "skip" and not (self.claim_id and self.cv_fact):
+            raise ValueError(f"a '{self.decision}' decision needs both a claim and a CV fact")
         return self
 
 

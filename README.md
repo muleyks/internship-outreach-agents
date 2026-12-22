@@ -66,8 +66,15 @@ outreach match "Example Energy"
 ```
 
 The matcher compares the saved claims with your CV. It must sort each possible link into one of
-three kinds: the same problem, the same method, or only the same topic. Code then decides: a shared
-topic is never enough, and neither is a CV quote that is not in your CV. The answer is often
+four kinds, and code then decides:
+
+| Kind of link | Decision |
+| --- | --- |
+| same problem, same method | write |
+| a skill they need, shown by a result in your CV | you decide |
+| same topic only | do not write |
+
+A link whose quote is not in your CV is never used. The answer is often
 "do not write", with the reason.
 
 ## Private data
