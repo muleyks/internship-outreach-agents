@@ -65,17 +65,17 @@ outreach cv my-cv.pdf          # saves the text without your phone number and em
 outreach match "Example Energy"
 ```
 
-The matcher compares the saved claims with your CV. It must sort each possible link into one of
-four kinds, and code then decides:
+The question is not whether you can solve what they cannot. It is whether you have a real base to
+start from and something concrete to learn there. The matcher sorts each possible link into one of
+three kinds, and code then decides:
 
 | Kind of link | Decision |
 | --- | --- |
-| same problem, same method | write |
-| a skill they need, shown by a result in your CV | you decide |
-| same topic only | do not write |
+| a similar problem or the same method | write |
+| new work, but a project or job of yours shows a skill it needs | write |
+| only a shared topic, language or tool | do not write |
 
-A link whose quote is not in your CV is never used. The answer is often
-"do not write", with the reason.
+A link whose quote is not in your CV is never used.
 
 ## Private data
 

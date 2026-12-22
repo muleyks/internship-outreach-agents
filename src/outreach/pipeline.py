@@ -6,7 +6,6 @@ each step sees: the researcher reads untrusted web pages, so it is never given t
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -48,20 +47,13 @@ class Result:
     problems: tuple[str, ...] = ()
 
 
-def run(
-    url: str, cv: str, agents: Agents, confirm: Callable[[Match], bool] = lambda match: False
-) -> Result:
-    """Return an email that passed the audit, or the reason there is none.
-
-    `confirm` asks the user about a link that is real but not strong. The default answer is no.
-    """
+def run(url: str, cv: str, agents: Agents) -> Result:
+    """Return an email that passed the audit, or the reason there is none."""
     research = agents.researcher.research(url)
     match = agents.matcher.match(research, cv)
     if match.decision == "skip":
         return Result(research, match)
     _check_match(match, research, cv)
-    if match.decision == "ask" and not confirm(match):
-        return Result(research, match)
 
     feedback: list[str] = []
     for _ in range(1 + MAX_REVISIONS):

@@ -39,7 +39,8 @@ STRONG = {
     "cv_quote": "Built an anomaly detector for pump sensor data",
     "cv_fact": "Built an anomaly detector for sensor data.",
     "reason": "Both find anomalies in machine sensor data.",
-    "kind": "same_problem",
+    "to_learn": "How alarms are tuned on real turbines.",
+    "kind": "same_work",
 }
 WEAK = {
     **STRONG,
@@ -48,7 +49,7 @@ WEAK = {
     "reason": "Both are about energy.",
     "kind": "same_topic",
 }
-SKILL = {**STRONG, "reason": "You could test their alarms.", "kind": "useful_skill"}
+FOUNDATION = {**STRONG, "kind": "foundation"}
 INVENTED = {**STRONG, "cv_quote": "Built a gearbox monitor for wind turbines"}
 
 
@@ -61,7 +62,7 @@ def match(*replies):
     return ClaudeMatcher(Llm(client, Budget())).match(RESEARCH, CV), client
 
 
-def test_a_strong_link_leads_to_writing():
+def test_similar_work_leads_to_writing():
     result, _ = match(answer(STRONG))
     assert result.decision == "write"
     assert result.claim_id == "c1"
@@ -74,28 +75,10 @@ def test_a_shared_topic_is_not_enough_and_the_reason_is_given():
     assert "Both are about energy." in result.reason
 
 
-def test_a_strong_link_is_found_behind_a_weak_one():
-    assert match(answer(WEAK, STRONG))[0].decision == "write"
-
-
-def test_a_useful_skill_is_the_users_decision():
-    assert match(answer(WEAK, SKILL))[0].decision == "ask"
-
-
-def test_a_strong_link_beats_a_useful_skill_listed_first():
-    assert match(answer(SKILL, STRONG))[0].decision == "write"
-
-
-@pytest.mark.parametrize("says_yes", [True, False])
-def test_a_medium_link_is_written_only_if_the_user_agrees(says_yes):
-    class Medium(demo.DemoMatcher):
-        def match(self, research, cv):
-            return super().match(research, cv).model_copy(update={"decision": "ask"})
-
-    agents = replace(demo.demo_agents(), matcher=Medium())
-    result = run(demo.URL, demo.CV, agents, confirm=lambda match: says_yes)
-    assert (result.email is not None) is says_yes
-    assert run(demo.URL, demo.CV, agents).email is None  # without an answer, nothing is written
+def test_a_foundation_to_learn_from_is_enough():
+    result, _ = match(answer(WEAK, FOUNDATION))
+    assert result.decision == "write"
+    assert result.to_learn == "How alarms are tuned on real turbines."
 
 
 def test_no_links_means_do_not_write():
