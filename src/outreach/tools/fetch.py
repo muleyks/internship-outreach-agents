@@ -11,7 +11,7 @@ import re
 import time
 from collections.abc import Callable
 from datetime import UTC, datetime
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import urldefrag, urljoin, urlsplit
 
 import httpx
 from bs4 import BeautifulSoup
@@ -60,9 +60,11 @@ class Fetcher:
         self._robots: dict[str, Protego | str] = {}
         self._last_request: dict[str, float] = {}
 
-    def read(self, url: str) -> Source:
+    def read(self, url: str, allowed: Callable[[str], bool] = lambda url: True) -> Source:
         current = url
         for _ in range(1 + MAX_REDIRECTS):
+            if not allowed(current):
+                raise Unreadable(url, f"it leads to another site ({urlsplit(current).hostname})")
             # Every hop is checked, so a redirect cannot lead to a page robots.txt forbids.
             self._check_robots(current)
             status, headers, body = self._get(current)
@@ -141,9 +143,21 @@ def pasted_source(url: str, text: str) -> Source:
     return make_source(url, text.strip(), origin="pasted")
 
 
-def make_source(url: str, text: str, origin: str = "fetched") -> Source:
-    source_id = "s" + hashlib.sha256(url.encode()).hexdigest()[:8]
-    return Source(id=source_id, url=url, fetched_at=datetime.now(UTC), text=text, origin=origin)
+def source_id(url: str) -> str:
+    return "s" + hashlib.sha256(url.encode()).hexdigest()[:8]
+
+
+def make_source(
+    url: str, text: str, origin: str = "fetched", links: list[str] | None = None
+) -> Source:
+    return Source(
+        id=source_id(url),
+        url=url,
+        fetched_at=datetime.now(UTC),
+        text=text,
+        origin=origin,
+        links=links or [],
+    )
 
 
 def _to_source(url: str, status: int, headers: httpx.Headers, body: bytes) -> Source:
@@ -154,6 +168,7 @@ def _to_source(url: str, status: int, headers: httpx.Headers, body: bytes) -> So
     kind = headers.get("content-type", "").split(";")[0].strip().lower()
     if kind not in ("text/html", "application/xhtml+xml", "text/plain"):
         raise Unreadable(url, f"unsupported content type ({kind or 'none'})")
+    links: list[str] = []
     if kind == "text/plain":
         text = body.decode("utf-8", errors="replace").strip()
     else:
@@ -162,6 +177,7 @@ def _to_source(url: str, status: int, headers: httpx.Headers, body: bytes) -> So
         asks_password = soup.select_one("input[type=password]") is not None
         has_captcha = CAPTCHA_WIDGET.search(str(soup)) is not None
         text = visible_text(soup)
+        links = _links(soup, url)  # after visible_text, so hidden links are gone too
         if len(text) < MAX_WALL_TEXT:
             if has_captcha or CHALLENGE.search(text):
                 raise Unreadable(url, "the site shows a CAPTCHA or bot check")
@@ -169,7 +185,19 @@ def _to_source(url: str, status: int, headers: httpx.Headers, body: bytes) -> So
                 raise Unreadable(url, "the page is behind a login")
     if len(text) < MIN_TEXT:
         raise Unreadable(url, "almost no text on the page, it may need JavaScript")
-    return make_source(url, text)
+    return make_source(url, text, links=links)
+
+
+def _links(soup: BeautifulSoup, base: str) -> list[str]:
+    found: dict[str, None] = {}  # a dict keeps the order and drops duplicates
+    for tag in soup.find_all("a", href=True):
+        try:
+            link = urldefrag(urljoin(base, tag["href"])).url
+        except ValueError:  # a malformed address on the page
+            continue
+        if link.startswith(("http://", "https://")):
+            found[link] = None
+    return list(found)
 
 
 def visible_text(soup: BeautifulSoup) -> str:

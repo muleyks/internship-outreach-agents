@@ -1,8 +1,8 @@
 """Find recent papers through three public APIs.
 
-Each paper becomes a Source whose text is its title and abstract, so a quote from a paper is checked
-the same way as a quote from a web page. If one API fails, the others still answer and the failure
-is reported.
+Each paper becomes a Source whose text is its title, authors and abstract, so a quote from a
+paper is checked the same way as a quote from a web page. If one API fails, the others still answer
+and the failure is reported.
 """
 
 from __future__ import annotations
@@ -45,16 +45,16 @@ def search_papers(query: str, limit: int = 5, client: httpx.Client | None = None
         except (httpx.HTTPError, ET.ParseError, ValueError, KeyError, TypeError) as error:
             result.failures.append(f"{name}: {type(error).__name__}")
             continue
-        for title, abstract, url in found:
+        for title, authors, abstract, url in found:
             key = re.sub(r"\W+", "", title).lower()
             # Without an abstract there is nothing to quote.
             if abstract and url and key not in seen:
                 seen.add(key)
-                result.papers.append(make_source(url, f"{title}\n\n{abstract}"))
+                result.papers.append(make_source(url, f"{title}\nAuthors: {authors}\n\n{abstract}"))
     return result
 
 
-Found = list[tuple[str, str, str]]  # title, abstract, url
+Found = list[tuple[str, str, str, str]]  # title, authors, abstract, url
 
 
 def _first_year() -> int:
@@ -73,11 +73,18 @@ def _arxiv(client: httpx.Client, query: str, limit: int) -> Found:
     params = {"search_query": words, "max_results": limit, "sortBy": "submittedDate"}
     root = ET.fromstring(_get(client, "https://export.arxiv.org/api/query", params).content)
     return [
-        tuple(
-            " ".join(entry.findtext(ATOM + tag, "").split()) for tag in ("title", "summary", "id")
+        (
+            _tidy(entry.findtext(ATOM + "title", "")),
+            ", ".join(_tidy(name.text or "") for name in entry.iter(ATOM + "name")),
+            _tidy(entry.findtext(ATOM + "summary", "")),
+            _tidy(entry.findtext(ATOM + "id", "")),
         )
         for entry in root.iter(ATOM + "entry")
     ]
+
+
+def _tidy(text: str) -> str:
+    return " ".join(text.split())
 
 
 def _openalex(client: httpx.Client, query: str, limit: int) -> Found:
@@ -87,18 +94,24 @@ def _openalex(client: httpx.Client, query: str, limit: int) -> Found:
         # Sorted by relevance, OpenAlex puts much-cited old papers first.
         "filter": f"publication_year:>{_first_year() - 1}",
         "per_page": limit,
-        "select": "id,doi,title,abstract_inverted_index",
+        "select": "id,doi,title,authorships,abstract_inverted_index",
     }
     headers = {"Authorization": f"Bearer {key}"} if key else {}
     works = _get(client, "https://api.openalex.org/works", params, headers).json()["results"]
     return [
         (
             work["title"] or "",
+            ", ".join(_author(authorship) for authorship in work.get("authorships") or []),
             _abstract(work.get("abstract_inverted_index") or {}),
             work.get("doi") or work["id"],
         )
         for work in works
     ]
+
+
+def _author(authorship: dict) -> str:
+    places = ", ".join(place["display_name"] for place in authorship.get("institutions") or [])
+    return authorship["author"]["display_name"] + (f" ({places})" if places else "")
 
 
 def _abstract(index: dict[str, list[int]]) -> str:
@@ -112,12 +125,17 @@ def _semantic_scholar(client: httpx.Client, query: str, limit: int) -> Found:
     params = {
         "query": query,
         "limit": limit,
-        "fields": "title,abstract,url",
+        "fields": "title,authors,abstract,url",
         "year": f"{_first_year()}-",
     }
     url = "https://api.semanticscholar.org/graph/v1/paper/search"
     papers = _get(client, url, params, {"x-api-key": key} if key else {}).json().get("data", [])
     return [
-        (paper["title"] or "", paper.get("abstract") or "", paper.get("url") or "")
+        (
+            paper["title"] or "",
+            ", ".join(author["name"] for author in paper.get("authors") or []),
+            paper.get("abstract") or "",
+            paper.get("url") or "",
+        )
         for paper in papers
     ]

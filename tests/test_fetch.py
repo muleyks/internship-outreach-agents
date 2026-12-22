@@ -88,6 +88,14 @@ def test_a_long_article_with_a_captcha_in_its_contact_form_is_still_readable():
     assert Site({"/about": (200, page)}).read("/about")
 
 
+def test_collects_links_and_skips_hidden_and_malformed_ones():
+    page = ARTICLE + (
+        '<a href="/team#top">Team</a><a href="mailto:x">Mail</a><a href="http://[bad">Bad</a>'
+        '<div hidden><a href="/trap">Trap</a></div>'
+    )
+    assert Site({"/about": (200, page)}).read("/about").links == [SITE + "/team"]
+
+
 def test_an_oversized_page_is_refused(monkeypatch):
     monkeypatch.setattr(fetch, "MAX_BYTES", 100)
     with pytest.raises(Unreadable, match="too large"):

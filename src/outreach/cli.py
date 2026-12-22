@@ -1,12 +1,19 @@
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 from pathlib import Path
 
+import anthropic
+from dotenv import load_dotenv
+
 from outreach import demo
+from outreach.agents.researcher import ClaudeResearcher, ResearchFailed
+from outreach.llm import Budget, Llm
+from outreach.paths import private_dir
 from outreach.pipeline import run
-from outreach.store import save_source
+from outreach.store import load_pasted, save_research, save_source
 from outreach.tools.fetch import Fetcher, Unreadable, pasted_source
 from outreach.tools.papers import search_papers
 
@@ -27,6 +34,13 @@ def main(argv: list[str] | None = None) -> int:
     papers = commands.add_parser("papers", help="search arXiv, OpenAlex and Semantic Scholar")
     papers.add_argument("query")
     papers.set_defaults(handler=_papers)
+
+    research = commands.add_parser("research", help="research one organisation (uses the API)")
+    research.add_argument("url")
+    research.add_argument(
+        "--allow", action="append", default=[], metavar="HOST", help="another site it may read"
+    )
+    research.set_defaults(handler=_research)
 
     args = parser.parse_args(argv)
     return args.handler(args)
@@ -68,6 +82,37 @@ def _papers(args: argparse.Namespace) -> int:
     for failure in result.failures:
         print(f"Could not search {failure}", file=sys.stderr)
     return 0 if result.papers else 1
+
+
+def _research(args: argparse.Namespace) -> int:
+    env_file = private_dir() / ".env"
+    load_dotenv(env_file)
+    if not os.environ.get("ANTHROPIC_API_KEY"):
+        print(f"Add ANTHROPIC_API_KEY=... to {env_file} first.", file=sys.stderr)
+        return 1
+    budget = Budget()
+    researcher = ClaudeResearcher(
+        Llm(anthropic.Anthropic(), budget),
+        Fetcher(),
+        allow=args.allow,
+        pasted=load_pasted,
+        on_step=lambda step: print(f"  {step}", file=sys.stderr),
+    )
+    try:
+        research = researcher.research(args.url)
+    except (ResearchFailed, anthropic.APIError) as error:
+        print(error, file=sys.stderr)
+        return 1
+    finally:
+        print(f"Cost: ${budget.spent:.3f}", file=sys.stderr)
+    urls = {source.id: source.url for source in research.sources}
+    print(research.organisation)
+    for claim in research.claims:
+        print(f'\n- {claim.text}\n  "{claim.quote}"\n  {urls[claim.source_id]}')
+    for note in research.notes:
+        print(f"\n! {note}")
+    print(f"\nSaved to {save_research(research)}")
+    return 0
 
 
 if __name__ == "__main__":

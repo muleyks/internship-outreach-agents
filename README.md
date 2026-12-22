@@ -3,8 +3,8 @@
 A command-line tool that researches one organisation, looks for a real link between its work and
 your CV, and writes a short email in which every claim can be traced to a source.
 
-**Status:** stage 2 of 8. The tool can read pages and search papers. The agents are still fictional, with no
-LLM calls yet.
+**Status:** stage 3 of 8. The researcher is a real agent. The matcher, writer and auditor are still
+fictional.
 
 ## Setup
 
@@ -31,6 +31,28 @@ CAPTCHA. When it cannot read a page it says why, and you can paste the text your
 ```bash
 outreach read https://example.com/team --text-file team.txt
 ```
+
+## Researching an organisation
+
+Put `ANTHROPIC_API_KEY=...` in the file `~/.outreach/.env`, then run:
+
+```bash
+outreach research https://example.com
+```
+
+The researcher is a Claude agent that chooses which pages to open. It uses `claude-opus-5-6`, and
+one run can cost at most $1.50. Web pages can contain instructions aimed at AI tools, so the code
+limits what the agent can do even if a page takes it over:
+
+- it never receives your CV and has no tool that sends anything
+- it opens only the organisation's own site, or a site you add with `--allow`
+- a claim is saved only if its quote is in the source word for word
+
+`tests/test_injection.py` plays an agent that obeys the attacker. `pytest -m live` runs the same
+attack page against the real model and costs a little money.
+
+A quote proves that the words are on the page, not that the page is true or that the claim follows
+from them.
 
 ## Private data
 

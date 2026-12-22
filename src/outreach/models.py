@@ -10,6 +10,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from outreach.guards.quotes import quote_problem
+
 
 class Strict(BaseModel):
     """Unknown fields are errors, so a model cannot smuggle extra data into a hand-over."""
@@ -25,6 +27,7 @@ class Source(Strict):
     fetched_at: datetime
     text: str
     origin: Literal["fetched", "pasted"] = "fetched"
+    links: list[str] = []
 
 
 class Claim(Strict):
@@ -48,13 +51,16 @@ class Research(Strict):
     organisation: str
     sources: list[Source]
     claims: list[Claim]
+    notes: list[str] = []  # what could not be read, for the user
 
     @model_validator(mode="after")
-    def claims_point_to_known_sources(self) -> Research:
-        known = {source.id for source in self.sources}
+    def every_claim_is_quoted_from_its_source(self) -> Research:
+        texts = {source.id: source.text for source in self.sources}
         for claim in self.claims:
-            if claim.source_id not in known:
+            if claim.source_id not in texts:
                 raise ValueError(f"claim {claim.id} points to unknown source {claim.source_id}")
+            if problem := quote_problem(claim.quote, texts[claim.source_id]):
+                raise ValueError(f"claim {claim.id}: {problem}")
         return self
 
 

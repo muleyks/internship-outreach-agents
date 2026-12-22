@@ -6,13 +6,20 @@ from outreach.tools.papers import RECENT_YEARS, search_papers
 
 ARXIV = """<feed xmlns="http://www.w3.org/2005/Atom"><entry>
 <id>http://arxiv.org/abs/1234.5678</id><title>Wind Ramp
-  Forecasting</title><summary>We predict ramps.</summary></entry></feed>"""
+  Forecasting</title><author><name>Ada Example</name></author>
+<summary>We predict ramps.</summary></entry></feed>"""
 OPENALEX = {
     "results": [
         {
             "id": "https://openalex.org/W1",
             "doi": None,
             "title": "Solar Nowcasting",
+            "authorships": [
+                {
+                    "author": {"display_name": "Bo Sample"},
+                    "institutions": [{"display_name": "Example University"}],
+                }
+            ],
             "abstract_inverted_index": {"clouds": [1, 3], "Tracking": [0], "over": [2]},
         },
         {"id": "https://openalex.org/W2", "doi": None, "title": "No Abstract"},
@@ -38,8 +45,8 @@ def client(**overrides):
 def test_merges_results_without_duplicates_or_papers_that_have_no_abstract():
     result = search_papers("wind ramp", client=client())
     assert [paper.text for paper in result.papers] == [
-        "Wind Ramp Forecasting\n\nWe predict ramps.",
-        "Solar Nowcasting\n\nTracking clouds over clouds",
+        "Wind Ramp Forecasting\nAuthors: Ada Example\n\nWe predict ramps.",
+        "Solar Nowcasting\nAuthors: Bo Sample (Example University)\n\nTracking clouds over clouds",
     ]
     assert result.failures == []
 
