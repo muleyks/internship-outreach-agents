@@ -4,12 +4,30 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from outreach.models import Claim, CvFact, Email, Match, Research, Review, Sentence, Source
-from outreach.pipeline import Agents
+from outreach.models import (
+    PROFILE,
+    Claim,
+    CvFact,
+    Email,
+    Match,
+    Profile,
+    Research,
+    Review,
+    Sentence,
+    Source,
+)
+from outreach.pipeline import Agents, Revision
 
 URL = "https://northwind-turbines.example"
 PAGE = "Northwind Turbines flags unusual gearbox temperatures before a turbine fails."
 CV = "Alex Doe. Built an anomaly detector for pump sensor data in Python."
+
+PROFILE_DATA = Profile(
+    name="Alex Doe",
+    subject="Erasmus+ internship, July 2027",
+    intro="I'm a final-year Computer Engineering student looking for an Erasmus+ internship from "
+    "July 2027.",
+)
 
 
 class DemoResearcher:
@@ -29,33 +47,45 @@ class DemoMatcher:
         fact = CvFact(
             id="cv1",
             text="Built an anomaly detector for sensor data.",
-            quote="Built an anomaly detector for pump sensor data",
+            quote="Built an anomaly detector for pump sensor data in Python.",
         )
         return Match(
             decision="write",
             reason="Both detect anomalies in machine sensor data.",
             claim_id="c1",
-            cv_fact=fact,
+            cv_facts=[fact],
+            to_learn="How gearbox alarms are tuned on real turbines.",
         )
 
 
 class DemoWriter:
-    def write(self, research: Research, match: Match, feedback: list[str]) -> Email:
+    def write(self, research: Research, match: Match, revision: Revision | None) -> Email:
+        profile = PROFILE_DATA
         return Email(
-            subject="Internship: anomaly detection for gearboxes",
-            greeting="Dear Northwind team,",
-            sentences=[
-                Sentence(
-                    text="You flag unusual gearbox temperatures before a turbine fails.",
-                    evidence=["c1"],
-                ),
-                Sentence(
-                    text="I built an anomaly detector for pump sensor data in Python.",
-                    evidence=["cv1"],
-                ),
-                Sentence(text="Would you be open to an intern next summer?"),
+            subject=f"{profile.subject}: gearbox temperature alarms",
+            greeting="Dear Northwind Turbines team,",
+            paragraphs=[
+                [Sentence(text=profile.intro, evidence=[PROFILE])],
+                [
+                    Sentence(
+                        text="You flag unusual gearbox temperatures before a turbine fails, and I "
+                        "would like to learn how such alarms are tuned on real machines.",
+                        evidence=["c1"],
+                    )
+                ],
+                [
+                    Sentence(
+                        text="I built an anomaly detector for pump sensor data in Python, so I "
+                        "have a base to start from.",
+                        evidence=["cv1"],
+                    )
+                ],
+                [
+                    Sentence(text=profile.question, evidence=[PROFILE]),
+                    Sentence(text=profile.attachment, evidence=[PROFILE]),
+                ],
             ],
-            closing="Best regards,\nAlex Doe",
+            closing=f"Best regards,\n{profile.name}",
         )
 
 

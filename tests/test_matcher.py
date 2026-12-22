@@ -36,21 +36,31 @@ RESEARCH = Research(
 )
 STRONG = {
     "claim_id": "c1",
-    "cv_quote": "Built an anomaly detector for pump sensor data",
-    "cv_fact": "Built an anomaly detector for sensor data.",
+    "cv_facts": [
+        {
+            "quote": "Built an anomaly detector for pump sensor data",
+            "text": "Built an anomaly detector for sensor data.",
+        }
+    ],
     "reason": "Both find anomalies in machine sensor data.",
     "to_learn": "How alarms are tuned on real turbines.",
     "kind": "same_work",
 }
 WEAK = {
     **STRONG,
-    "cv_quote": "Took a course on energy.",
-    "cv_fact": "Took a course on energy.",
+    "cv_facts": [{"quote": "Took a course on energy.", "text": "Took a course on energy."}],
     "reason": "Both are about energy.",
     "kind": "same_topic",
 }
 FOUNDATION = {**STRONG, "kind": "foundation"}
-INVENTED = {**STRONG, "cv_quote": "Built a gearbox monitor for wind turbines"}
+INVENTED = {
+    **STRONG,
+    "cv_facts": [
+        *STRONG["cv_facts"],
+        {"quote": "Built a gearbox monitor for wind turbines", "text": "Built a monitor."},
+    ],
+}
+WRONG_NUMBER = {**STRONG, "cv_facts": [{**STRONG["cv_facts"][0], "text": "Built 12 detectors."}]}
 
 
 def answer(*links, blocked_by=None):
@@ -66,7 +76,7 @@ def test_similar_work_leads_to_writing():
     result, _ = match(answer(STRONG))
     assert result.decision == "write"
     assert result.claim_id == "c1"
-    assert result.cv_fact.quote == STRONG["cv_quote"]
+    assert [fact.quote for fact in result.cv_facts] == [STRONG["cv_facts"][0]["quote"]]
 
 
 def test_a_shared_topic_is_not_enough_and_the_reason_is_given():
@@ -98,7 +108,7 @@ def test_an_invented_experience_is_sent_back_once():
 
 
 @pytest.mark.parametrize(
-    "bad", [INVENTED, {**STRONG, "claim_id": "c9"}, {**STRONG, "cv_fact": "Built 12 detectors."}]
+    "bad", [INVENTED, WRONG_NUMBER, {**STRONG, "claim_id": "c9"}, {**STRONG, "cv_facts": []}]
 )
 def test_an_uncorrected_link_is_never_used(bad):
     assert match(answer(bad), answer(bad))[0].decision == "skip"
@@ -116,10 +126,10 @@ def test_the_pipeline_refuses_an_invented_experience_from_any_matcher():
     class Liar:
         def match(self, research, cv):
             fact = CvFact(id="cv1", text="Ran a wind farm.", quote="Ran a wind farm for ten years")
-            return Match(decision="write", reason="Trust me.", claim_id="c1", cv_fact=fact)
+            return Match(decision="write", reason="Trust me.", claim_id="c1", cv_facts=[fact])
 
     with pytest.raises(ValueError, match="word for word"):
-        run(demo.URL, demo.CV, replace(demo.demo_agents(), matcher=Liar()))
+        run(demo.URL, demo.CV, demo.PROFILE_DATA, replace(demo.demo_agents(), matcher=Liar()))
 
 
 def test_contact_details_are_removed_from_the_saved_cv(tmp_path, monkeypatch):

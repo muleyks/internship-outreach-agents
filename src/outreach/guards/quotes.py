@@ -40,7 +40,11 @@ def support_problem(statement: str, quote: str) -> str | None:
     """
     if re.match(r"[,;:.)]", quote.strip()) or re.search(r"[,;:(]$", quote.strip()):
         return "the quote is cut off in the middle of a sentence"
-    missing = set(_NUMBER.findall(statement)) - set(_NUMBER.findall(quote))
-    if missing:
-        return f"the quote does not contain {', '.join(sorted(missing))}"
+    if missing := missing_numbers(statement, quote):
+        return f"the quote does not contain {', '.join(missing)}"
     return None
+
+
+def missing_numbers(statement: str, evidence: str) -> list[str]:
+    """Numbers and model names in the statement that the evidence does not have."""
+    return sorted(set(_NUMBER.findall(statement)) - set(_NUMBER.findall(evidence)))

@@ -107,7 +107,12 @@ def test_the_cv_never_reaches_the_step_that_reads_web_pages():
     client = FakeClient([turn(READ_HOME), turn(GOOD_CLAIM, FINISH)])
     researcher = ClaudeResearcher(Llm(client, Budget()), Web().fetcher())
     marker = "CV-SENTINEL-7f3a"
-    run(HOME, f"{demo.CV} {marker}", replace(demo.demo_agents(), researcher=researcher))
+    run(
+        HOME,
+        f"{demo.CV} {marker}",
+        demo.PROFILE_DATA,
+        replace(demo.demo_agents(), researcher=researcher),
+    )
     assert len(client.requests) == 2
     assert marker not in str(client.requests)
 

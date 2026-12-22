@@ -8,7 +8,7 @@ from pathlib import Path
 from pypdf import PdfReader
 
 from outreach.guards.private_data import EMAIL, PHONE
-from outreach.models import Research, Source
+from outreach.models import Match, Profile, Research, Source
 from outreach.paths import private_dir
 from outreach.tools.fetch import source_id
 
@@ -66,3 +66,35 @@ def save_cv(file: Path) -> Path:
 def load_cv() -> str | None:
     path = private_dir() / "cv.txt"
     return path.read_text(encoding="utf-8") if path.exists() else None
+
+
+def save_match(organisation: str, match: Match) -> Path:
+    folder = private_dir() / "matches"
+    folder.mkdir(exist_ok=True)
+    path = folder / f"{_file_name(organisation)}.json"
+    path.write_text(match.model_dump_json(indent=2), encoding="utf-8")
+    return path
+
+
+def load_match(organisation: str) -> Match | None:
+    path = private_dir() / "matches" / f"{_file_name(organisation)}.json"
+    return Match.model_validate_json(path.read_text(encoding="utf-8")) if path.exists() else None
+
+
+def save_profile(profile: Profile) -> Path:
+    path = private_dir() / "profile.json"
+    path.write_text(profile.model_dump_json(indent=2), encoding="utf-8")
+    return path
+
+
+def load_profile() -> Profile | None:
+    path = private_dir() / "profile.json"
+    return Profile.model_validate_json(path.read_text(encoding="utf-8")) if path.exists() else None
+
+
+def load_examples(organisation: str) -> list[str]:
+    """Emails the user likes. The one to this organisation is left out, or it would be copied."""
+    files = sorted((private_dir() / "examples").glob("*.txt"))
+    return [
+        file.read_text(encoding="utf-8") for file in files if file.stem != _file_name(organisation)
+    ]

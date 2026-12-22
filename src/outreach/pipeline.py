@@ -9,10 +9,19 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Protocol
 
+from outreach.guards.draft import draft_problems
 from outreach.guards.quotes import quote_problem
-from outreach.models import Email, Match, Research, Review
+from outreach.models import Email, Match, Profile, Research, Review
 
 MAX_REVISIONS = 2
+
+
+@dataclass(frozen=True)
+class Revision:
+    """A rejected draft and what is wrong with it."""
+
+    email: Email
+    problems: list[str]
 
 
 class Researcher(Protocol):
@@ -24,7 +33,7 @@ class Matcher(Protocol):
 
 
 class Writer(Protocol):
-    def write(self, research: Research, match: Match, feedback: list[str]) -> Email: ...
+    def write(self, research: Research, match: Match, revision: Revision | None) -> Email: ...
 
 
 class Auditor(Protocol):
@@ -47,29 +56,38 @@ class Result:
     problems: tuple[str, ...] = ()
 
 
-def run(url: str, cv: str, agents: Agents) -> Result:
+def run(url: str, cv: str, profile: Profile, agents: Agents) -> Result:
     """Return an email that passed the audit, or the reason there is none."""
     research = agents.researcher.research(url)
     match = agents.matcher.match(research, cv)
+    return write_email(research, match, cv, profile, agents.writer, agents.auditor)
+
+
+def write_email(
+    research: Research, match: Match, cv: str, profile: Profile, writer: Writer, auditor: Auditor
+) -> Result:
     if match.decision == "skip":
         return Result(research, match)
     _check_match(match, research, cv)
 
-    feedback: list[str] = []
+    revision = None
     for _ in range(1 + MAX_REVISIONS):
-        email = agents.writer.write(research, match, feedback)
-        review = agents.auditor.audit(email, research, match, cv)
-        if review.passed:
+        email = writer.write(research, match, revision)
+        # The checks in code are free, so the auditor only sees drafts that passed them.
+        problems = draft_problems(email, research, match, profile)
+        problems = problems or auditor.audit(email, research, match, cv).problems
+        if not problems:
             return Result(research, match, email=email)
-        feedback = review.problems
+        revision = Revision(email, problems)
 
     # A rejected draft is not returned, so nobody can send it by accident.
-    return Result(research, match, problems=tuple(feedback))
+    return Result(research, match, problems=tuple(problems))
 
 
 def _check_match(match: Match, research: Research, cv: str) -> None:
     """Whatever the matcher is, the writer only gets a link whose two sides really exist."""
     if match.claim_id not in {claim.id for claim in research.claims}:
         raise ValueError(f"the match points to unknown claim {match.claim_id}")
-    if problem := quote_problem(match.cv_fact.quote, cv):
-        raise ValueError(f"the match's CV fact: {problem}")
+    for fact in match.cv_facts:
+        if problem := quote_problem(fact.quote, cv):
+            raise ValueError(f"the match's CV fact: {problem}")

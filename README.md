@@ -3,8 +3,8 @@
 A command-line tool that researches one organisation, looks for a real link between its work and
 your CV, and writes a short email in which every claim can be traced to a source.
 
-**Status:** stage 4 of 8. The researcher and the matcher are real. The writer and the auditor are still
-fictional.
+**Status:** stage 5 of 8. The researcher, the matcher and the writer are real. The auditor is still
+missing, so read every draft yourself.
 
 ## Setup
 
@@ -76,6 +76,24 @@ three kinds, and code then decides:
 | only a shared topic, language or tool | do not write |
 
 A link whose quote is not in your CV is never used.
+
+## Writing the email
+
+```bash
+outreach profile --name "Alex Doe" --subject "Internship, summer 2027" \
+  --intro "I'm a final-year student in Izmir, looking for an internship from July 2027."
+outreach write "Example Energy"
+```
+
+The model writes only the middle of the email. The opening, the question and the signature come from
+your profile, so no model can change your name or dates. Emails you like can be saved as text files
+in `~/.outreach/examples`; the writer copies their tone.
+
+Before you see a draft, code checks it and sends it back up to two times if
+
+- a sentence has no claim or CV fact behind it
+- a number, link or address is not in that evidence
+- it contains a placeholder, a stock phrase or more than 120 words
 
 ## Private data
 

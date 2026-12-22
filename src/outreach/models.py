@@ -70,35 +70,52 @@ class Match(Strict):
     decision: Literal["write", "skip"]
     reason: str = Field(min_length=1)
     claim_id: str | None = None
-    cv_fact: CvFact | None = None
+    cv_facts: list[CvFact] = []
     to_learn: str = ""  # what the student wants to learn there
 
     @model_validator(mode="after")
     def writing_needs_both_sides(self) -> Match:
-        if self.decision == "write" and not (self.claim_id and self.cv_fact):
+        if self.decision == "write" and not (self.claim_id and self.cv_facts):
             raise ValueError("a 'write' decision needs both a claim and a CV fact")
         return self
 
 
+class Profile(Strict):
+    """What is the same in every email. The user writes it once and no model changes it."""
+
+    name: str
+    subject: str  # such as "Erasmus+ internship, July 2027"
+    intro: str  # who you are and what you are looking for
+    question: str = "Would you be open to an intern for that period?"
+    attachment: str = "My CV is attached."
+
+
+PROFILE = "profile"  # the evidence id of a sentence taken from the profile
+
+
 class Sentence(Strict):
-    """A sentence of the email and the ids of the claims or CV facts behind it.
+    """A sentence of the email and the ids of the claims or CV facts behind it."""
 
-    A sentence that states no fact, such as the closing question, has no evidence.
-    """
-
-    text: str = Field(min_length=1)
+    text: str
     evidence: list[str] = []
 
 
 class Email(Strict):
     subject: str
     greeting: str
-    sentences: list[Sentence]
+    paragraphs: list[list[Sentence]]
     closing: str
 
+    @property
+    def sentences(self) -> list[Sentence]:
+        return [sentence for paragraph in self.paragraphs for sentence in paragraph]
+
+    @property
+    def body(self) -> str:
+        return "\n\n".join(" ".join(s.text for s in paragraph) for paragraph in self.paragraphs)
+
     def render(self) -> str:
-        body = " ".join(sentence.text for sentence in self.sentences)
-        return f"Subject: {self.subject}\n\n{self.greeting}\n\n{body}\n\n{self.closing}"
+        return f"Subject: {self.subject}\n\n{self.greeting}\n\n{self.body}\n\n{self.closing}"
 
 
 class Review(Strict):

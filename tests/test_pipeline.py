@@ -12,9 +12,9 @@ class SpyWriter(demo.DemoWriter):
     def __init__(self):
         self.feedback = []
 
-    def write(self, research, match, feedback):
-        self.feedback.append(feedback)
-        return super().write(research, match, feedback)
+    def write(self, research, match, revision):
+        self.feedback.append(revision.problems if revision else None)
+        return super().write(research, match, revision)
 
 
 class ScriptedAuditor:
@@ -29,24 +29,45 @@ class ScriptedAuditor:
 
 
 def test_demo_runs_end_to_end():
-    result = run(demo.URL, demo.CV, demo.demo_agents())
+    result = run(demo.URL, demo.CV, demo.PROFILE_DATA, demo.demo_agents())
     assert "gearbox" in result.email.render()
 
 
 def test_rejected_draft_goes_back_to_the_writer_with_the_reason():
     writer = SpyWriter()
     agents = replace(demo.demo_agents(), writer=writer, auditor=ScriptedAuditor(rejections=1))
-    assert run(demo.URL, demo.CV, agents).email is not None
-    assert writer.feedback == [[], ["no source"]]
+    assert run(demo.URL, demo.CV, demo.PROFILE_DATA, agents).email is not None
+    assert writer.feedback == [None, ["no source"]]
 
 
 def test_a_draft_that_never_passes_is_not_returned():
     writer = SpyWriter()
     agents = replace(demo.demo_agents(), writer=writer, auditor=ScriptedAuditor(rejections=99))
-    result = run(demo.URL, demo.CV, agents)
+    result = run(demo.URL, demo.CV, demo.PROFILE_DATA, agents)
     assert result.email is None
     assert result.problems == ("no source",)
     assert len(writer.feedback) == 1 + MAX_REVISIONS
+
+
+def test_a_draft_that_fails_the_code_checks_never_reaches_the_auditor():
+    class Careless(SpyWriter):
+        def write(self, research, match, revision):
+            email = super().write(research, match, revision)
+            return email if revision else email.model_copy(update={"greeting": "Dear [Name],"})
+
+    class CountingAuditor(demo.DemoAuditor):
+        calls = 0
+
+        def audit(self, *args):
+            self.calls += 1
+            return super().audit(*args)
+
+    writer, auditor = Careless(), CountingAuditor()
+    agents = replace(demo.demo_agents(), writer=writer, auditor=auditor)
+    result = run(demo.URL, demo.CV, demo.PROFILE_DATA, agents)
+    assert "[" not in result.email.render()
+    assert "placeholder" in writer.feedback[1][0]
+    assert auditor.calls == 1
 
 
 def test_no_strong_link_means_nothing_is_written():
@@ -55,7 +76,12 @@ def test_no_strong_link_means_nothing_is_written():
             return Match(decision="skip", reason="No real overlap.")
 
     writer = SpyWriter()
-    result = run(demo.URL, demo.CV, replace(demo.demo_agents(), matcher=Skip(), writer=writer))
+    result = run(
+        demo.URL,
+        demo.CV,
+        demo.PROFILE_DATA,
+        replace(demo.demo_agents(), matcher=Skip(), writer=writer),
+    )
     assert result.email is None
     assert writer.feedback == []
 
