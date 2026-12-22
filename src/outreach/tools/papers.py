@@ -11,6 +11,7 @@ import os
 import re
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
+from datetime import date
 
 import httpx
 
@@ -18,6 +19,7 @@ from outreach.models import Source
 from outreach.tools.fetch import USER_AGENT, make_source
 
 ATOM = "{http://www.w3.org/2005/Atom}"
+RECENT_YEARS = 3
 
 
 @dataclass
@@ -55,6 +57,10 @@ def search_papers(query: str, limit: int = 5, client: httpx.Client | None = None
 Found = list[tuple[str, str, str]]  # title, abstract, url
 
 
+def _first_year() -> int:
+    return date.today().year - RECENT_YEARS
+
+
 def _get(client: httpx.Client, url: str, params: dict, headers: dict | None = None):
     response = client.get(url, params=params, headers={"User-Agent": USER_AGENT, **(headers or {})})
     response.raise_for_status()
@@ -78,6 +84,8 @@ def _openalex(client: httpx.Client, query: str, limit: int) -> Found:
     key = os.environ.get("OPENALEX_API_KEY")
     params = {
         "search": query,
+        # Sorted by relevance, OpenAlex puts much-cited old papers first.
+        "filter": f"publication_year:>{_first_year() - 1}",
         "per_page": limit,
         "select": "id,doi,title,abstract_inverted_index",
     }
@@ -101,7 +109,12 @@ def _abstract(index: dict[str, list[int]]) -> str:
 
 def _semantic_scholar(client: httpx.Client, query: str, limit: int) -> Found:
     key = os.environ.get("SEMANTIC_SCHOLAR_API_KEY")
-    params = {"query": query, "limit": limit, "fields": "title,abstract,url"}
+    params = {
+        "query": query,
+        "limit": limit,
+        "fields": "title,abstract,url",
+        "year": f"{_first_year()}-",
+    }
     url = "https://api.semanticscholar.org/graph/v1/paper/search"
     papers = _get(client, url, params, {"x-api-key": key} if key else {}).json().get("data", [])
     return [

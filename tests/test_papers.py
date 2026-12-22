@@ -1,6 +1,8 @@
+from datetime import date
+
 import httpx
 
-from outreach.tools.papers import search_papers
+from outreach.tools.papers import RECENT_YEARS, search_papers
 
 ARXIV = """<feed xmlns="http://www.w3.org/2005/Atom"><entry>
 <id>http://arxiv.org/abs/1234.5678</id><title>Wind Ramp
@@ -46,3 +48,17 @@ def test_one_failing_api_is_reported_and_the_others_still_answer():
     result = search_papers("wind", client=client(api_openalex_org=httpx.Response(429)))
     assert len(result.papers) == 1
     assert result.failures == ["OpenAlex: HTTP 429"]
+
+
+def test_only_recent_papers_are_requested():
+    requests = {}
+
+    def respond(request):
+        requests[request.url.host] = request.url.params
+        return httpx.Response(429)
+
+    search_papers("wind", client=httpx.Client(transport=httpx.MockTransport(respond)))
+    first_year = date.today().year - RECENT_YEARS
+    assert requests["api.openalex.org"]["filter"] == f"publication_year:>{first_year - 1}"
+    assert requests["api.semanticscholar.org"]["year"] == f"{first_year}-"
+    assert requests["export.arxiv.org"]["sortBy"] == "submittedDate"
