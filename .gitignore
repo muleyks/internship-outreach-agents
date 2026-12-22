@@ -1,0 +1,18 @@
+# Private data lives in ~/.outreach, outside this repository.
+# These lines are a second layer in case something is copied here by mistake.
+.env
+.env.*
+*.pdf
+*.docx
+*.db
+*.sqlite*
+*.eml
+/private/
+/runs/
+
+__pycache__/
+*.egg-info/
+.venv/
+.pytest_cache/
+.ruff_cache/
+dist/

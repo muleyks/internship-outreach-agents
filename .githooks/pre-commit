@@ -1,0 +1,4 @@
+#!/bin/sh
+# Turn on once per clone: git config core.hooksPath .githooks
+cd "$(git rev-parse --show-toplevel)" || exit 1
+exec python3 src/outreach/guards/private_data.py --staged
