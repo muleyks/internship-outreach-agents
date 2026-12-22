@@ -24,6 +24,7 @@ class Source(Strict):
     url: str
     fetched_at: datetime
     text: str
+    origin: Literal["fetched", "pasted"] = "fetched"
 
 
 class Claim(Strict):

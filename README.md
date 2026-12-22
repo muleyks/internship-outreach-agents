@@ -3,7 +3,8 @@
 A command-line tool that researches one organisation, looks for a real link between its work and
 your CV, and writes a short email in which every claim can be traced to a source.
 
-**Status:** stage 1 of 8. The pipeline runs end to end with fictional demo agents. No LLM calls yet.
+**Status:** stage 2 of 8. The tool can read pages and search papers. The agents are still fictional, with no
+LLM calls yet.
 
 ## Setup
 
@@ -16,8 +17,19 @@ git config core.hooksPath .githooks   # turns on the private-data check before e
 ## Try it
 
 ```bash
-outreach demo    # fictional company and CV, no API key needed
+outreach demo                          # fictional company and CV, no API key needed
+outreach read https://example.com      # read one page and save it as a source
+outreach papers "wind power forecasting"
 pytest
+```
+
+## Reading pages
+
+The reader follows robots.txt, waits between requests and never tries to get past a login or a
+CAPTCHA. When it cannot read a page it says why, and you can paste the text yourself:
+
+```bash
+outreach read https://example.com/team --text-file team.txt
 ```
 
 ## Private data
