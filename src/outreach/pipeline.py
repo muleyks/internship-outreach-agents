@@ -9,6 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Protocol
 
+from outreach.guards.quotes import quote_problem
 from outreach.models import Email, Match, Research, Review
 
 MAX_REVISIONS = 2
@@ -52,6 +53,7 @@ def run(url: str, cv: str, agents: Agents) -> Result:
     match = agents.matcher.match(research, cv)
     if match.decision == "skip":
         return Result(research, match)
+    _check_match(match, research, cv)
 
     feedback: list[str] = []
     for _ in range(1 + MAX_REVISIONS):
@@ -63,3 +65,11 @@ def run(url: str, cv: str, agents: Agents) -> Result:
 
     # A rejected draft is not returned, so nobody can send it by accident.
     return Result(research, match, problems=tuple(feedback))
+
+
+def _check_match(match: Match, research: Research, cv: str) -> None:
+    """Whatever the matcher is, the writer only gets a link whose two sides really exist."""
+    if match.claim_id not in {claim.id for claim in research.claims}:
+        raise ValueError(f"the match points to unknown claim {match.claim_id}")
+    if problem := quote_problem(match.cv_fact.quote, cv):
+        raise ValueError(f"the match's CV fact: {problem}")

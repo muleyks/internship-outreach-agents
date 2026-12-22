@@ -1,6 +1,7 @@
 """A stand-in for the Anthropic client that plays back scripted tool calls."""
 
 import copy
+import json
 from types import SimpleNamespace
 
 from anthropic.types import Message
@@ -23,6 +24,13 @@ def turn(*calls, stop_reason=None, usage=None):
             "usage": usage or {"input_tokens": 100, "output_tokens": 100},
         }
     )
+
+
+def reply(answer, stop_reason="end_turn"):
+    """One model reply that holds a JSON answer."""
+    message = turn(stop_reason=stop_reason).model_dump()
+    message["content"] = [{"type": "text", "text": json.dumps(answer)}]
+    return Message.model_validate(message)
 
 
 class FakeClient:

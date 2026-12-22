@@ -4,7 +4,7 @@ from pydantic import ValidationError
 
 from outreach.agents import researcher as module
 from outreach.agents.researcher import ClaudeResearcher, ResearchFailed
-from outreach.guards.quotes import quote_problem
+from outreach.guards.quotes import quote_problem, support_problem
 from outreach.llm import MAX_OUTPUT, Budget, BudgetExceeded, Llm
 from outreach.models import Claim, Research
 from outreach.tools.fetch import Unreadable, make_source
@@ -151,6 +151,34 @@ def test_cached_tokens_are_priced_separately():
 def test_quote_check(quote, problem):
     result = quote_problem(quote, TEXT)
     assert result is None if problem is None else problem in result
+
+
+@pytest.mark.parametrize(
+    ("statement", "missing"),
+    [
+        ("The error was 0.29%.", None),
+        ("They support more than 10 makers.", None),
+        ("The error was 0.92%.", "0.92"),
+        ("It happened on an N163 turbine.", "N163"),
+    ],
+)
+def test_a_number_in_a_claim_must_be_in_its_quote(statement, missing):
+    problem = support_problem(statement, "Only a 0.29% difference, across 10+ turbine makers.")
+    assert problem is None if missing is None else missing in problem
+
+
+@pytest.mark.parametrize(
+    "quote", [", capable of predicting the temperature", "based on data such as:"]
+)
+def test_a_quote_cut_off_in_the_middle_is_refused(quote):
+    assert "cut off" in support_problem("They predict temperature.", quote)
+
+
+def test_a_claim_with_an_unsupported_number_is_sent_back():
+    wrong = ("record_claim", {**CLAIM[1], "text": "They cut faults by 33%."})
+    agent, client, _ = setup([turn(READ_HOME), turn(wrong), turn(CLAIM, FINISH)])
+    assert len(agent.research(HOME).claims) == 1
+    assert client.last_results() == [(True, "Not saved: the quote does not contain 33.")]
 
 
 def test_an_invented_quote_is_sent_back_and_the_corrected_one_is_kept():

@@ -122,6 +122,8 @@ def _abstract(index: dict[str, list[int]]) -> str:
 
 def _semantic_scholar(client: httpx.Client, query: str, limit: int) -> Found:
     key = os.environ.get("SEMANTIC_SCHOLAR_API_KEY")
+    if not key:  # the limit shared by everyone without a key is usually used up
+        return []
     params = {
         "query": query,
         "limit": limit,
@@ -129,7 +131,7 @@ def _semantic_scholar(client: httpx.Client, query: str, limit: int) -> Found:
         "year": f"{_first_year()}-",
     }
     url = "https://api.semanticscholar.org/graph/v1/paper/search"
-    papers = _get(client, url, params, {"x-api-key": key} if key else {}).json().get("data", [])
+    papers = _get(client, url, params, {"x-api-key": key}).json().get("data", [])
     return [
         (
             paper["title"] or "",

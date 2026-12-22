@@ -6,8 +6,13 @@ It proves that the words exist. Whether they support the claim is the auditor's 
 
 from __future__ import annotations
 
+import re
+
 # Shorter quotes, such as "the grid", are in almost every text and prove nothing.
 MIN_QUOTE = 20
+
+# A word with a digit in it, such as 0.29%, N163 or 2024.
+_NUMBER = re.compile(r"\w*\d(?:[\w.,]*\w)?")
 
 _TYPOGRAPHY = str.maketrans({"’": "'", "‘": "'", "“": '"', "”": '"', "–": "-", "—": "-"})
 
@@ -24,4 +29,18 @@ def quote_problem(quote: str, text: str) -> str | None:
         return f"the quote is shorter than {MIN_QUOTE} characters"
     if quote not in _plain(text):
         return "the quote is not in the source word for word"
+    return None
+
+
+def support_problem(statement: str, quote: str) -> str | None:
+    """Return a visible sign that the quote does not support the statement, or None.
+
+    Code can catch cut-off quotes and changed numbers or model names. Judging the meaning is the
+    auditor's job.
+    """
+    if re.match(r"[,;:.)]", quote.strip()) or re.search(r"[,;:(]$", quote.strip()):
+        return "the quote is cut off in the middle of a sentence"
+    missing = set(_NUMBER.findall(statement)) - set(_NUMBER.findall(quote))
+    if missing:
+        return f"the quote does not contain {', '.join(sorted(missing))}"
     return None

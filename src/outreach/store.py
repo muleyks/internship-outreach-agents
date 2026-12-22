@@ -2,8 +2,12 @@
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
+from pypdf import PdfReader
+
+from outreach.guards.private_data import EMAIL, PHONE
 from outreach.models import Research, Source
 from outreach.paths import private_dir
 from outreach.tools.fetch import source_id
@@ -29,7 +33,36 @@ def load_pasted(url: str) -> Source | None:
 def save_research(research: Research) -> Path:
     folder = private_dir() / "research"
     folder.mkdir(exist_ok=True)
-    name = "".join(c if c.isalnum() else "-" for c in research.organisation.lower())
-    path = folder / f"{name}.json"
+    path = folder / f"{_file_name(research.organisation)}.json"
     path.write_text(research.model_dump_json(indent=2), encoding="utf-8")
     return path
+
+
+def load_research(organisation: str) -> Research | None:
+    path = private_dir() / "research" / f"{_file_name(organisation)}.json"
+    if not path.exists():
+        return None
+    return Research.model_validate_json(path.read_text(encoding="utf-8"))
+
+
+def _file_name(organisation: str) -> str:
+    return re.sub(r"\W+", "-", organisation.lower()).strip("-")
+
+
+def save_cv(file: Path) -> Path:
+    """Save the CV as text, without the contact details, which no step needs."""
+    if file.suffix.lower() == ".pdf":
+        text = "\n".join(page.extract_text() for page in PdfReader(file).pages)
+    else:
+        text = file.read_text(encoding="utf-8")
+    text = PHONE.sub("[phone]", EMAIL.sub("[email]", text)).strip()
+    if not text:
+        raise ValueError(f"{file} has no text in it. It may be a scanned image.")
+    path = private_dir() / "cv.txt"
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+def load_cv() -> str | None:
+    path = private_dir() / "cv.txt"
+    return path.read_text(encoding="utf-8") if path.exists() else None

@@ -9,11 +9,19 @@ import anthropic
 from dotenv import load_dotenv
 
 from outreach import demo
+from outreach.agents.matcher import ClaudeMatcher
 from outreach.agents.researcher import ClaudeResearcher, ResearchFailed
-from outreach.llm import Budget, Llm
+from outreach.llm import Budget, BudgetExceeded, Llm, NoAnswer
 from outreach.paths import private_dir
 from outreach.pipeline import run
-from outreach.store import load_pasted, save_research, save_source
+from outreach.store import (
+    load_cv,
+    load_pasted,
+    load_research,
+    save_cv,
+    save_research,
+    save_source,
+)
 from outreach.tools.fetch import Fetcher, Unreadable, pasted_source
 from outreach.tools.papers import search_papers
 
@@ -41,6 +49,14 @@ def main(argv: list[str] | None = None) -> int:
         "--allow", action="append", default=[], metavar="HOST", help="another site it may read"
     )
     research.set_defaults(handler=_research)
+
+    cv = commands.add_parser("cv", help="save your CV (PDF or text) for the later steps")
+    cv.add_argument("file", type=Path)
+    cv.set_defaults(handler=_cv)
+
+    match = commands.add_parser("match", help="link saved research to your CV (uses the API)")
+    match.add_argument("organisation", help="the name that 'outreach research' printed")
+    match.set_defaults(handler=_match)
 
     args = parser.parse_args(argv)
     return args.handler(args)
@@ -75,6 +91,7 @@ def _read(args: argparse.Namespace) -> int:
 
 
 def _papers(args: argparse.Namespace) -> int:
+    load_dotenv(private_dir() / ".env")
     result = search_papers(args.query)
     for paper in result.papers:
         save_source(paper)
@@ -84,11 +101,17 @@ def _papers(args: argparse.Namespace) -> int:
     return 0 if result.papers else 1
 
 
-def _research(args: argparse.Namespace) -> int:
+def _has_api_key() -> bool:
     env_file = private_dir() / ".env"
     load_dotenv(env_file)
-    if not os.environ.get("ANTHROPIC_API_KEY"):
-        print(f"Add ANTHROPIC_API_KEY=... to {env_file} first.", file=sys.stderr)
+    if os.environ.get("ANTHROPIC_API_KEY"):
+        return True
+    print(f"Add ANTHROPIC_API_KEY=... to {env_file} first.", file=sys.stderr)
+    return False
+
+
+def _research(args: argparse.Namespace) -> int:
+    if not _has_api_key():
         return 1
     budget = Budget()
     researcher = ClaudeResearcher(
@@ -112,6 +135,44 @@ def _research(args: argparse.Namespace) -> int:
     for note in research.notes:
         print(f"\n! {note}")
     print(f"\nSaved to {save_research(research)}")
+    return 0
+
+
+def _cv(args: argparse.Namespace) -> int:
+    try:
+        path = save_cv(args.file)
+    except (OSError, ValueError) as error:
+        print(error, file=sys.stderr)
+        return 1
+    print(f"Saved to {path}. Open it, check the text and add when you are available.")
+    return 0
+
+
+def _match(args: argparse.Namespace) -> int:
+    research, cv = load_research(args.organisation), load_cv()
+    if research is None:
+        print("No saved research with that name. Run: outreach research URL", file=sys.stderr)
+        return 1
+    if cv is None:
+        print("No CV yet. Run: outreach cv FILE", file=sys.stderr)
+        return 1
+    if not _has_api_key():
+        return 1
+    budget = Budget()
+    try:
+        match = ClaudeMatcher(Llm(anthropic.Anthropic(), budget)).match(research, cv)
+    except (NoAnswer, BudgetExceeded, anthropic.APIError) as error:
+        print(error, file=sys.stderr)
+        return 1
+    finally:
+        print(f"Cost: ${budget.spent:.3f}", file=sys.stderr)
+    if match.decision == "skip":
+        print(f"Do not write.\n{match.reason}")
+        return 0
+    claim = next(claim for claim in research.claims if claim.id == match.claim_id)
+    print(f'They: {claim.text}\n  "{claim.quote}"')
+    print(f'You:  {match.cv_fact.text}\n  "{match.cv_fact.quote}"')
+    print(f"Link: {match.reason}")
     return 0
 
 

@@ -1,6 +1,7 @@
 from datetime import date
 
 import httpx
+import pytest
 
 from outreach.tools.papers import RECENT_YEARS, search_papers
 
@@ -30,6 +31,11 @@ SCHOLAR = {
         {"title": "Wind ramp forecasting", "abstract": "Same paper.", "url": "https://s2.example/1"}
     ]
 }
+
+
+@pytest.fixture(autouse=True)
+def scholar_key(monkeypatch):
+    monkeypatch.setenv("SEMANTIC_SCHOLAR_API_KEY", "made-up")
 
 
 def client(**overrides):
@@ -69,3 +75,10 @@ def test_only_recent_papers_are_requested():
     assert requests["api.openalex.org"]["filter"] == f"publication_year:>{first_year - 1}"
     assert requests["api.semanticscholar.org"]["year"] == f"{first_year}-"
     assert requests["export.arxiv.org"]["sortBy"] == "submittedDate"
+
+
+def test_semantic_scholar_is_left_out_without_a_key(monkeypatch):
+    monkeypatch.delenv("SEMANTIC_SCHOLAR_API_KEY")
+    result = search_papers("wind", client=client(api_semanticscholar_org=httpx.Response(429)))
+    assert len(result.papers) == 2
+    assert result.failures == []

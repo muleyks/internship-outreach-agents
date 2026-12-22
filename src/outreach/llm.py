@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import TypeVar
 
 import anthropic
 from anthropic.types import Message, Usage
+from pydantic import BaseModel, ValidationError
 
 MODEL = "claude-opus-5-6"
 MAX_OUTPUT = 8_000
@@ -17,8 +19,15 @@ CACHE_READ = 0.20 / 1_000_000
 OUTPUT = 20 / 1_000_000
 
 
+Answer = TypeVar("Answer", bound=BaseModel)
+
+
 class BudgetExceeded(Exception):
     pass
+
+
+class NoAnswer(Exception):
+    """The model stopped without a usable answer."""
 
 
 @dataclass
@@ -49,7 +58,12 @@ class Llm:
         self._budget = budget
 
     def call(
-        self, system: str, messages: list, tools: list | None = None, reserve: float = 0
+        self,
+        system: str,
+        messages: list,
+        tools: list | None = None,
+        reserve: float = 0,
+        answer_format: dict | None = None,
     ) -> Message:
         """Call the model once. `reserve` is money to keep for the steps that come after."""
         request = {"model": MODEL, "system": system, "messages": messages, "tools": tools or []}
@@ -59,9 +73,22 @@ class Llm:
         response = self._client.messages.create(
             **request,
             max_tokens=MAX_OUTPUT,
-            output_config={"effort": "medium"},
+            output_config={"effort": "medium"}
+            | ({"format": answer_format} if answer_format else {}),
             # Each turn resends the whole conversation. The cache makes the repeated part cheap.
             cache_control={"type": "ephemeral"},
         )
         self._budget.record(response.usage)
         return response
+
+    def ask(self, system: str, messages: list, answer: type[Answer], reserve: float = 0) -> Answer:
+        """Call the model once, without tools, and get the answer as a typed object."""
+        schema = {"type": "json_schema", "schema": anthropic.transform_schema(answer)}
+        response = self.call(system, messages, reserve=reserve, answer_format=schema)
+        if response.stop_reason != "end_turn":
+            raise NoAnswer(f"The model stopped early: {response.stop_reason}")
+        text = next((b.text for b in reversed(response.content) if b.type == "text"), "")
+        try:
+            return answer.model_validate_json(text)
+        except ValidationError as error:
+            raise NoAnswer("The model's answer does not have the expected form.") from error

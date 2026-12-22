@@ -3,7 +3,7 @@
 A command-line tool that researches one organisation, looks for a real link between its work and
 your CV, and writes a short email in which every claim can be traced to a source.
 
-**Status:** stage 3 of 8. The researcher is a real agent. The matcher, writer and auditor are still
+**Status:** stage 4 of 8. The researcher and the matcher are real. The writer and the auditor are still
 fictional.
 
 ## Setup
@@ -53,6 +53,22 @@ attack page against the real model and costs a little money.
 
 A quote proves that the words are on the page, not that the page is true or that the claim follows
 from them.
+
+Papers come from arXiv and OpenAlex. Semantic Scholar is searched too if you save a key as
+`SEMANTIC_SCHOLAR_API_KEY=...` in the same `.env` file. Without a key it refused every request we
+tried (HTTP 429), because everyone without a key shares one limit.
+
+## Finding a real link
+
+```bash
+outreach cv my-cv.pdf          # saves the text without your phone number and email address
+outreach match "Example Energy"
+```
+
+The matcher compares the saved claims with your CV. It must sort each possible link into one of
+three kinds: the same problem, the same method, or only the same topic. Code then decides: a shared
+topic is never enough, and neither is a CV quote that is not in your CV. The answer is often
+"do not write", with the reason.
 
 ## Private data
 
