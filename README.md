@@ -131,7 +131,8 @@ and OpenAlex, and from Semantic Scholar if you add `SEMANTIC_SCHOLAR_API_KEY`.
 ### Match
 
 The question is not whether you can solve what they cannot. It is whether you have a real base to
-start from and something concrete to learn there. The model names the kind of link, and code decides:
+start from and something concrete to learn there. The model names the kind of link, and code
+decides. The first line of the output says `WRITE` or `DO NOT WRITE`:
 
 | Kind of link | Decision |
 | --- | --- |

@@ -226,14 +226,16 @@ def _match(args: argparse.Namespace) -> int:
         print(f"Cost: ${budget.spent:.3f}", file=sys.stderr)
     save_match(research.organisation, match)
     if match.decision == "skip":
-        print(f"Do not write.\n{match.reason}")
+        print(f"DO NOT WRITE to {research.organisation}.\nWhy: {match.reason}")
         return 0
     claim = next(claim for claim in research.claims if claim.id == match.claim_id)
+    print(f"WRITE to {research.organisation}. There is a real link.\n")
     print(f'They: {claim.text}\n  "{claim.quote}"')
     for fact in match.cv_facts:
         print(f'You:  {fact.text}\n  "{fact.quote}"')
     print(f"Link: {match.reason}")
     print(f"To learn: {match.to_learn}")
+    print(f'\nNext: outreach write "{research.organisation}" --found "how you found them"')
     return 0
 
 
@@ -255,7 +257,7 @@ def _write(args: argparse.Namespace) -> int:
         print("No profile yet. See: outreach profile --help", file=sys.stderr)
         return 1
     if match.decision == "skip":
-        print(f"Do not write.\n{match.reason}")
+        print(f"DO NOT WRITE to {research.organisation}.\nWhy: {match.reason}")
         return 0
     if not args.found.strip():
         print("--found is empty. Only you know how you found them.", file=sys.stderr)

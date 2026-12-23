@@ -161,3 +161,18 @@ def test_match_says_what_is_missing_before_it_costs_anything(tmp_path, monkeypat
     save_research(RESEARCH)
     assert cli.main(["match", "Northwind Turbines"]) == 1
     assert "outreach cv" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(("links", "first_line"), [([STRONG], "WRITE to"), ([], "DO NOT WRITE to")])
+def test_the_first_line_is_the_decision(tmp_path, monkeypatch, capsys, links, first_line):
+    monkeypatch.setenv("OUTREACH_HOME", str(tmp_path / "private"))
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "made-up")
+    (tmp_path / "cv.txt").write_text(CV)
+    save_cv(tmp_path / "cv.txt")
+    save_research(RESEARCH)
+    monkeypatch.setattr(cli.anthropic, "Anthropic", lambda: FakeClient([answer(*links)]))
+    capsys.readouterr()
+    cli.main(["match", "Northwind Turbines"])
+    shown = capsys.readouterr().out
+    assert shown.startswith(f"{first_line} Northwind Turbines.")
+    assert ("Next: outreach write" in shown) is bool(links)
