@@ -3,8 +3,8 @@
 A command-line tool that researches one organisation, looks for a real link between its work and
 your CV, and writes a short email in which every claim can be traced to a source.
 
-**Status:** stage 5 of 8. The researcher, the matcher and the writer are real. The auditor is still
-missing, so read every draft yourself.
+**Status:** stage 6 of 8. All four agents are real. Approval, sending and tracking are still
+missing, so nothing can be sent yet.
 
 ## Setup
 
@@ -80,20 +80,28 @@ A link whose quote is not in your CV is never used.
 ## Writing the email
 
 ```bash
-outreach profile --name "Alex Doe" --subject "Internship, summer 2027" \
-  --intro "I'm a final-year student in Izmir, looking for an internship from July 2027."
+outreach profile --name "Alex Doe" \
+  --about "I'm a final-year student, looking for an internship from July 2027."
 outreach write "Example Energy"
 ```
 
-The model writes only the middle of the email. The opening, the question and the signature come from
-your profile, so no model can change your name or dates. Emails you like can be saved as text files
-in `~/.outreach/examples`; the writer copies their tone.
+The writer drafts the whole email. It opens with one concrete thing they do, explains the link to at
+most two of your experiences, and asks for a 15-minute call. Two checks follow, and a rejected draft
+goes back to the writer up to two times.
 
-Before you see a draft, code checks it and sends it back up to two times if
+**Code** checks what can be counted or compared:
 
-- a sentence has no claim or CV fact behind it
-- a number, link or address is not in that evidence
-- it contains a placeholder, a stock phrase or more than 120 words
+- at most 300 words, at most 8 words in the subject, and no placeholders or stock phrases
+- every sentence names its evidence, and every number, month and link is in that evidence
+- the recipient's address is published in a source, never guessed from a name
+- "I read your article" is refused unless you pass `--confirm "I read your article on ..."`
+
+**The auditor**, a separate model call, judges the rest: whether each sentence says more than its
+evidence, whether the link is explained, and whether anything is filler. It never sees why the other
+agents made their choices. It can be wrong, so read the email before you use it.
+
+The tool writes only to people. It does not search for postings or fill in forms, and it stops if an
+organisation accepts applications only that way.
 
 ## Private data
 

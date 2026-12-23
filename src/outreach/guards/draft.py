@@ -8,68 +8,98 @@ from __future__ import annotations
 import re
 
 from outreach.guards.quotes import missing_numbers
-from outreach.models import PROFILE, Email, Match, Profile, Research
+from outreach.models import Brief, Email
 
-MAX_WORDS = 120
-MAX_SUBJECT = 80
+MAX_WORDS = 300
+MAX_SUBJECT_WORDS = 8
 
 PLACEHOLDER = re.compile(r"[\[\]{}<>]|\b(?:TODO|TBD|XX+)\b|_{3,}|\.{3}|…")
 ADDRESS = re.compile(r"https?://\S+|\S+@\S+|\b[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}\b\S*")
-CLICHES = re.compile(
+MONTH = re.compile(
+    r"\b(?:January|February|March|April|May|June|July|August|September|October|November|December)\b"
+)
+STOCK_PHRASES = re.compile(
     r"\b(?:passionate|cutting[- ]edge|world[- ]class|innovative|groundbreaking|renowned|"
     r"esteemed|prestigious|excit(?:ed|ing)|thrilled|fascinat\w+|impress(?:ed|ive)|inspir\w+|"
     r"admire\w*|dream|honou?red|perfect fit|great fit|ideal candidate|"
-    r"i am writing to|i'm writing to|hope this (?:e-?mail )?finds you|valuable experience)\b",
+    r"i am writing to|i'm writing to|hope this (?:e-?mail )?finds you|valuable experience|"
+    r"interested in (?:working|interning|joining|an internship)|"
+    r"(?:work|intern) (?:at|for) your (?:company|organi[sz]ation))\b",
     re.IGNORECASE,
+)
+# "I read your article": only the user knows whether that is true.
+SAYS_THEY_SAW_IT = re.compile(
+    r"\bI\b[^.?!]{0,30}\b(?:read|saw|seen|watched|came across|noticed|enjoyed|follow(?:ed|ing)?)\b"
+    r"[^.?!]{0,60}\byour?\b"
 )
 
 
-def draft_problems(email: Email, research: Research, match: Match, profile: Profile) -> list[str]:
-    quotes = {item.id: item.quote for item in (*research.claims, *match.cv_facts)}
-    fixed = {profile.intro, profile.question, profile.attachment}
+def draft_problems(email: Email, brief: Brief) -> list[str]:
+    evidence = brief.evidence
     problems = []
 
     words = len(email.body.split())
     if words > MAX_WORDS:
         problems.append(f"The email has {words} words. The limit is {MAX_WORDS}.")
-    if len(email.subject) > MAX_SUBJECT or "\n" in email.subject:
-        problems.append(f"The subject must be one line of at most {MAX_SUBJECT} characters.")
+    if len(email.subject.split()) > MAX_SUBJECT_WORDS or "\n" in email.subject:
+        problems.append(f"The subject must be one line of at most {MAX_SUBJECT_WORDS} words.")
+    if "intern" not in email.subject.lower():
+        problems.append("The subject must show that this is about an internship.")
+    if email.to and not _is_published(email.to, brief):
+        problems.append(
+            f"The address {email.to} is not in any source. Use a published one or null."
+        )
 
+    if brief.match.claim_id not in (email.sentences[0].evidence if email.sentences else []):
+        problems.append(
+            f"The first sentence must be about {brief.match.claim_id}, the work you write about."
+        )
     used = {name for sentence in email.sentences for name in sentence.evidence}
-    if match.claim_id not in used:
-        problems.append(f"No sentence uses {match.claim_id}, the work this email is about.")
-    if not used & {fact.id for fact in match.cv_facts}:
+    if not used & {fact.id for fact in brief.match.cv_facts}:
         problems.append("No sentence uses a CV fact as proof.")
+    if "profile" not in used:
+        problems.append("No sentence says who the student is (profile).")
+    asks = [sentence for sentence in email.sentences if "ask" in sentence.evidence]
+    if len(asks) != 1 or "15" not in asks[0].text:
+        problems.append("Exactly one sentence must ask for the 15-minute call (ask).")
 
     for sentence in email.sentences:
-        if sentence.text in fixed and sentence.evidence == [PROFILE]:
-            continue  # the user wrote it
-        evidence = " ".join(quotes.get(name, "") for name in sentence.evidence)
-        for problem in _sentence_problems(sentence.text, evidence):
-            problems.append(f'"{sentence.text}": {problem}')
-        if not sentence.evidence or not set(sentence.evidence) <= set(quotes):
-            problems.append(f'"{sentence.text}": it needs the id of a claim or CV fact behind it.')
+        behind = " ".join(evidence.get(name, "") for name in sentence.evidence)
+        found = _sentence_problems(sentence.text, behind)
+        if not sentence.evidence or not set(sentence.evidence) <= set(evidence):
+            found.append("it needs the id of the evidence behind it.")
+        if "?" in sentence.text and sentence not in asks:
+            found.append("the only question in the email is the one that asks for the call.")
+        confirmed = any(name.startswith("confirmed") for name in sentence.evidence)
+        if SAYS_THEY_SAW_IT.search(sentence.text) and not confirmed:
+            found.append("the student has not confirmed having read or seen this.")
+        problems.extend(f'"{sentence.text}": {problem}' for problem in found)
 
-    everything = " ".join([*quotes.values(), profile.subject, research.organisation])
+    everything = " ".join([*evidence.values(), brief.research.organisation])
     for text in (email.subject, email.greeting):
         problems.extend(f'"{text}": {problem}' for problem in _sentence_problems(text, everything))
     return problems
+
+
+def _is_published(address: str, brief: Brief) -> bool:
+    """The researcher has to have recorded it, so the user can see where it comes from."""
+    words = " ".join(claim.quote for claim in brief.research.claims).split()
+    return "@" in address and address in {word.strip("().,;:<>") for word in words}
 
 
 def _sentence_problems(text: str, evidence: str) -> list[str]:
     problems = []
     if match := PLACEHOLDER.search(text):
         problems.append(f"it contains a placeholder ({match[0]}).")
-    if match := CLICHES.search(text.replace("’", "'")):
+    if match := STOCK_PHRASES.search(text.replace("’", "'")):
         problems.append(f'it uses the stock phrase "{match[0]}".')
-    if numbers := missing_numbers(text, evidence):
-        problems.append(f"its evidence does not contain {', '.join(numbers)}.")
+    months = set(MONTH.findall(text)) - set(MONTH.findall(evidence))
+    if missing := [*missing_numbers(text, evidence), *sorted(months)]:
+        problems.append(f"its evidence does not contain {', '.join(missing)}.")
     # A page could try to get its own link into an email that carries the user's name.
     for address in ADDRESS.findall(text):
         if address.rstrip(".,;)") not in evidence:
             problems.append(f"its evidence does not contain the address {address}.")
     if "—" in text:
         problems.append("it uses a long dash.")
-    if "?" in text:
-        problems.append("the email already ends with a question.")
     return problems

@@ -11,7 +11,7 @@ from typing import Protocol
 
 from outreach.guards.draft import draft_problems
 from outreach.guards.quotes import quote_problem
-from outreach.models import Email, Match, Profile, Research, Review
+from outreach.models import Brief, Email, Match, Profile, Research, Review
 
 MAX_REVISIONS = 2
 
@@ -33,11 +33,11 @@ class Matcher(Protocol):
 
 
 class Writer(Protocol):
-    def write(self, research: Research, match: Match, revision: Revision | None) -> Email: ...
+    def write(self, brief: Brief, revision: Revision | None) -> Email: ...
 
 
 class Auditor(Protocol):
-    def audit(self, email: Email, research: Research, match: Match, cv: str) -> Review: ...
+    def audit(self, email: Email, brief: Brief, cv: str) -> Review: ...
 
 
 @dataclass(frozen=True)
@@ -60,22 +60,22 @@ def run(url: str, cv: str, profile: Profile, agents: Agents) -> Result:
     """Return an email that passed the audit, or the reason there is none."""
     research = agents.researcher.research(url)
     match = agents.matcher.match(research, cv)
-    return write_email(research, match, cv, profile, agents.writer, agents.auditor)
+    brief = Brief(research=research, match=match, profile=profile)
+    return write_email(brief, cv, agents.writer, agents.auditor)
 
 
-def write_email(
-    research: Research, match: Match, cv: str, profile: Profile, writer: Writer, auditor: Auditor
-) -> Result:
+def write_email(brief: Brief, cv: str, writer: Writer, auditor: Auditor) -> Result:
+    research, match = brief.research, brief.match
     if match.decision == "skip":
         return Result(research, match)
     _check_match(match, research, cv)
 
     revision = None
     for _ in range(1 + MAX_REVISIONS):
-        email = writer.write(research, match, revision)
+        email = writer.write(brief, revision)
         # The checks in code are free, so the auditor only sees drafts that passed them.
-        problems = draft_problems(email, research, match, profile)
-        problems = problems or auditor.audit(email, research, match, cv).problems
+        problems = draft_problems(email, brief)
+        problems = problems or auditor.audit(email, brief, cv).problems
         if not problems:
             return Result(research, match, email=email)
         revision = Revision(email, problems)

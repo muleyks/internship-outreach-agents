@@ -12,9 +12,9 @@ class SpyWriter(demo.DemoWriter):
     def __init__(self):
         self.feedback = []
 
-    def write(self, research, match, revision):
+    def write(self, brief, revision):
         self.feedback.append(revision.problems if revision else None)
-        return super().write(research, match, revision)
+        return super().write(brief, revision)
 
 
 class ScriptedAuditor:
@@ -23,7 +23,7 @@ class ScriptedAuditor:
     def __init__(self, rejections):
         self.rejections = rejections
 
-    def audit(self, email, research, match, cv):
+    def audit(self, email, brief, cv):
         self.rejections -= 1
         return Review(problems=["no source"] if self.rejections >= 0 else [])
 
@@ -51,8 +51,8 @@ def test_a_draft_that_never_passes_is_not_returned():
 
 def test_a_draft_that_fails_the_code_checks_never_reaches_the_auditor():
     class Careless(SpyWriter):
-        def write(self, research, match, revision):
-            email = super().write(research, match, revision)
+        def write(self, brief, revision):
+            email = super().write(brief, revision)
             return email if revision else email.model_copy(update={"greeting": "Dear [Name],"})
 
     class CountingAuditor(demo.DemoAuditor):

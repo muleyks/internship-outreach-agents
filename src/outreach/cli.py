@@ -9,11 +9,12 @@ import anthropic
 from dotenv import load_dotenv
 
 from outreach import demo
+from outreach.agents.auditor import ClaudeAuditor
 from outreach.agents.matcher import ClaudeMatcher
 from outreach.agents.researcher import ClaudeResearcher, ResearchFailed
 from outreach.agents.writer import ClaudeWriter
 from outreach.llm import Budget, BudgetExceeded, Llm, NoAnswer
-from outreach.models import Email, Match, Profile, Research, Review
+from outreach.models import Brief, Profile
 from outreach.paths import private_dir
 from outreach.pipeline import run, write_email
 from outreach.store import (
@@ -65,14 +66,20 @@ def main(argv: list[str] | None = None) -> int:
     match.add_argument("organisation", help="the name that 'outreach research' printed")
     match.set_defaults(handler=_match)
 
-    profile = commands.add_parser("profile", help="save the parts that every email shares")
+    profile = commands.add_parser("profile", help="save who you are and what you look for")
     profile.add_argument("--name", required=True)
-    profile.add_argument("--subject", required=True, help="how each subject line starts")
-    profile.add_argument("--intro", required=True, help="who you are and what you look for")
+    profile.add_argument("--about", required=True, help="one or two sentences, with your dates")
     profile.set_defaults(handler=_profile)
 
     write = commands.add_parser("write", help="write the email for a saved match (uses the API)")
     write.add_argument("organisation")
+    write.add_argument(
+        "--confirm",
+        action="append",
+        default=[],
+        metavar="TEXT",
+        help='something of theirs you really read or saw, such as "I read your article on drift"',
+    )
     write.set_defaults(handler=_write)
 
     args = parser.parse_args(argv)
@@ -197,16 +204,9 @@ def _match(args: argparse.Namespace) -> int:
 
 
 def _profile(args: argparse.Namespace) -> int:
-    path = save_profile(Profile(name=args.name, subject=args.subject, intro=args.intro))
+    path = save_profile(Profile(name=args.name, about=args.about))
     print(f"Saved to {path}")
     return 0
-
-
-class _NoAuditor:
-    """Until the auditor exists, only the checks in code apply."""
-
-    def audit(self, email: Email, research: Research, match: Match, cv: str) -> Review:
-        return Review()
 
 
 def _write(args: argparse.Namespace) -> int:
@@ -223,12 +223,12 @@ def _write(args: argparse.Namespace) -> int:
         return 0
     if not _has_api_key():
         return 1
+    brief = Brief(research=research, match=match, profile=profile, confirmed=args.confirm)
     budget = Budget()
-    writer = ClaudeWriter(
-        Llm(anthropic.Anthropic(), budget), profile, load_examples(research.organisation)
-    )
+    llm = Llm(anthropic.Anthropic(), budget)
+    writer = ClaudeWriter(llm, load_examples(research.organisation))
     try:
-        result = write_email(research, match, cv, profile, writer, _NoAuditor())
+        result = write_email(brief, cv, writer, ClaudeAuditor(llm))
     except (NoAnswer, BudgetExceeded, anthropic.APIError, ValueError) as error:
         print(error, file=sys.stderr)
         return 1
@@ -237,13 +237,11 @@ def _write(args: argparse.Namespace) -> int:
     if result.email is None:
         print("No email passed the checks:", *result.problems, sep="\n- ")
         return 1
-    print(result.email.render())
-    print(f"\n---\n{len(result.email.body.split())} words. Evidence:")
-    evidence = {item.id: item for item in (*research.claims, *match.cv_facts)}
-    for used in dict.fromkeys(i for s in result.email.sentences for i in s.evidence):
-        if used in evidence:
-            print(f'- {used}: "{evidence[used].quote}"')
-    print("\nNot audited yet: read it yourself and compare it with the evidence.")
+    email = result.email
+    print(email.render())
+    print(f"\n---\n{len(email.body.split())} words. Evidence:")
+    for used in dict.fromkeys(name for s in email.sentences for name in s.evidence):
+        print(f'- {used}: "{brief.evidence[used]}"')
     return 0
 
 

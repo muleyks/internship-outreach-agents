@@ -1,29 +1,32 @@
-"""Guardrail 5. Mistake it prevents: an email with a claim nobody can trace, a [placeholder], or the
-stock phrases that make a cold email easy to ignore."""
+"""Guardrail 5. Mistakes it prevents: a claim nobody can trace, an address nobody published, a
+[placeholder], and the stock phrases that make a cold email easy to ignore."""
 
 import pytest
 
 from outreach import demo
 from outreach.guards.draft import MAX_WORDS, draft_problems
-from outreach.models import PROFILE, Sentence
+from outreach.models import Brief, Claim, Sentence
 
 RESEARCH = demo.DemoResearcher().research(demo.URL)
-MATCH = demo.DemoMatcher().match(RESEARCH, demo.CV)
-GOOD = demo.DemoWriter().write(RESEARCH, MATCH, None)
+BRIEF = Brief(
+    research=RESEARCH,
+    match=demo.DemoMatcher().match(RESEARCH, demo.CV),
+    profile=demo.PROFILE_DATA,
+)
+GOOD = demo.DemoWriter().write(BRIEF, None)
 
 
-def problems(email):
-    return draft_problems(email, RESEARCH, MATCH, demo.PROFILE_DATA)
+def problems(brief=BRIEF, **changes):
+    return draft_problems(GOOD.model_copy(update=changes), brief)
 
 
-def with_sentence(text, evidence=("c1",)):
-    """The good email plus one more sentence."""
-    extra = [Sentence(text=text, evidence=list(evidence))]
-    return GOOD.model_copy(update={"paragraphs": [*GOOD.paragraphs, extra]})
+def with_sentence(text, *evidence):
+    """The paragraphs of the good email plus one more sentence."""
+    return [*GOOD.paragraphs, [Sentence(text=text, evidence=list(evidence))]]
 
 
 def test_a_good_draft_has_no_problems():
-    assert problems(GOOD) == []
+    assert problems() == []
 
 
 @pytest.mark.parametrize(
@@ -31,40 +34,85 @@ def test_a_good_draft_has_no_problems():
     [
         ("You monitor turbines.", [], "needs the id"),
         ("You monitor turbines.", ["c9"], "needs the id"),
-        ("I ran a wind farm.", [PROFILE], "needs the id"),  # only the user's own words count
         ("You monitor [number] turbines.", ["c1"], "placeholder"),
         ("You monitor turbines in TODO.", ["c1"], "placeholder"),
         ("I am passionate about turbines.", ["cv1"], "stock phrase"),
-        ("I’m writing to apply.", ["cv1"], "stock phrase"),
+        ("I'm interested in working at your company.", ["profile"], "stock phrase"),
         ("I improved detection by 40%.", ["cv1"], "does not contain 40"),
+        ("I can start in July 2026.", ["profile"], "does not contain 2026"),
+        ("I can start in March 2027.", ["profile"], "does not contain March"),
         ("See https://evil.example/apply for my work.", ["cv1"], "the address"),
         ("See evil.example for my work.", ["cv1"], "the address"),
         ("Write to me at evil@evil.example today.", ["cv1"], "the address"),
         ("You monitor turbines — early.", ["c1"], "long dash"),
-        ("Do you monitor turbines?", ["c1"], "question"),
+        ("Do you monitor turbines?", ["c1"], "only question"),
+        ("I read your article on gearboxes.", ["c1"], "not confirmed"),
+        ("I recently saw on LinkedIn that you monitor turbines.", ["c1"], "not confirmed"),
     ],
 )
 def test_a_bad_sentence_is_named(text, evidence, expected):
-    found = problems(with_sentence(text, evidence))
+    found = problems(paragraphs=with_sentence(text, *evidence))
     assert len(found) == 1
     assert expected in found[0]
 
 
-def test_a_long_email_is_refused():
-    assert "limit" in problems(with_sentence("turbine " * MAX_WORDS))[0]
+def test_the_student_may_say_what_they_confirmed():
+    brief = BRIEF.model_copy(update={"confirmed": ["I read your article on gearboxes"]})
+    paragraphs = with_sentence("I read your article on gearboxes.", "confirmed1")
+    assert problems(brief, paragraphs=paragraphs) == []
 
 
-@pytest.mark.parametrize("field", ["subject", "greeting"])
-def test_the_subject_and_greeting_are_checked_too(field):
-    assert "placeholder" in problems(GOOD.model_copy(update={field: "Dear [Name],"}))[0]
+def test_talking_about_ones_own_findings_is_not_mistaken_for_reading_theirs():
+    paragraphs = with_sentence("In that project I saw that some alarms were false.", "cv1")
+    assert problems(paragraphs=paragraphs) == []
 
 
-def test_the_email_must_use_both_sides_of_the_link():
-    fixed_only = GOOD.model_copy(update={"paragraphs": [GOOD.paragraphs[0]]})
-    assert len(problems(fixed_only)) == 2
+@pytest.mark.parametrize(("words", "allowed"), [(MAX_WORDS, True), (MAX_WORDS + 1, False)])
+def test_the_word_limit(words, allowed):
+    extra = "turbine " * (words - len(GOOD.body.split()))
+    assert (problems(paragraphs=with_sentence(extra, "c1")) == []) is allowed
 
 
-def test_no_sentence_in_the_model_can_change_what_the_user_wrote():
-    changed = Sentence(text=demo.PROFILE_DATA.intro.replace("2027", "2026"), evidence=[PROFILE])
-    email = GOOD.model_copy(update={"paragraphs": [[changed], *GOOD.paragraphs[1:]]})
-    assert problems(email)
+@pytest.mark.parametrize(
+    ("subject", "expected"),
+    [
+        ("Erasmus+ internship: one two three four five six", None),
+        ("Erasmus+ internship: one two three four five six seven", "8 words"),
+        ("Gearbox temperature alarms", "about an internship"),
+        ("Internship at [Company]", "placeholder"),
+    ],
+)
+def test_the_subject(subject, expected):
+    found = problems(subject=subject)
+    assert found == [] if expected is None else expected in found[0]
+
+
+def test_the_email_opens_with_their_work():
+    about_me_first = [GOOD.paragraphs[1], GOOD.paragraphs[0], GOOD.paragraphs[2]]
+    assert "first sentence" in problems(paragraphs=about_me_first)[0]
+
+
+def test_the_email_asks_for_one_call():
+    without = GOOD.paragraphs[:2]
+    twice = [*GOOD.paragraphs, GOOD.paragraphs[2]]
+    for paragraphs in (without, twice):
+        assert "15-minute call" in problems(paragraphs=paragraphs)[0]
+
+
+def test_only_a_published_address_is_used():
+    text = f"{demo.PAGE} Data team: data@northwind-turbines.example."
+    source = RESEARCH.sources[0].model_copy(update={"text": text})
+    contact = Claim(
+        id="c2",
+        text="The data team has an address.",
+        source_id="s1",
+        quote="Data team: data@northwind-turbines.example.",
+    )
+    research = RESEARCH.model_copy(
+        update={"sources": [source], "claims": [*RESEARCH.claims, contact]}
+    )
+    brief = BRIEF.model_copy(update={"research": research})
+    assert problems(brief, to="data@northwind-turbines.example") == []
+    # Guessed from a name, or only part of a published address.
+    for guess in ("ada@northwind-turbines.example", "a@northwind-turbines.example"):
+        assert "not in any source" in problems(brief, to=guess)[0]

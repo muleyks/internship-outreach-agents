@@ -35,10 +35,12 @@ Look for:
 - concrete technical problems the organisation works on now, with details: this matters most
 - recent projects, products or publications
 - the team or person closest to that work
-- an email address to write to
-- any rule about internships or applications that would exclude applicants
+- a published email address, best of all one of a person or team close to that work
+- any rule about internships that would exclude applicants, and any statement that applications \
+are accepted only through a form, a portal or a job posting
 
-The student applies by email, so skip job boards and lists of open positions.
+The student writes to people directly and never applies to a posting, so skip job boards and lists \
+of open positions.
 
 Start with the page you are given, then open the links that look most useful. Record a claim as \
 soon as you find it. Record at most ten, so keep them for the specific ones. Leave out marketing \

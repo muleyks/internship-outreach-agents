@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import UTC, datetime
 
 from outreach.models import (
-    PROFILE,
+    Brief,
     Claim,
     CvFact,
     Email,
@@ -24,8 +24,7 @@ CV = "Alex Doe. Built an anomaly detector for pump sensor data in Python."
 
 PROFILE_DATA = Profile(
     name="Alex Doe",
-    subject="Erasmus+ internship, July 2027",
-    intro="I'm a final-year Computer Engineering student looking for an Erasmus+ internship from "
+    about="I'm a final-year Computer Engineering student looking for an Erasmus+ internship from "
     "July 2027.",
 )
 
@@ -59,38 +58,45 @@ class DemoMatcher:
 
 
 class DemoWriter:
-    def write(self, research: Research, match: Match, revision: Revision | None) -> Email:
-        profile = PROFILE_DATA
+    def write(self, brief: Brief, revision: Revision | None) -> Email:
+        def sentence(text: str, *evidence: str) -> Sentence:
+            return Sentence(text=text, evidence=list(evidence))
+
         return Email(
-            subject=f"{profile.subject}: gearbox temperature alarms",
+            to=None,
+            subject="Erasmus+ internship: gearbox temperature alarms",
             greeting="Dear Northwind Turbines team,",
             paragraphs=[
-                [Sentence(text=profile.intro, evidence=[PROFILE])],
                 [
-                    Sentence(
-                        text="You flag unusual gearbox temperatures before a turbine fails, and I "
+                    sentence(
+                        "You flag unusual gearbox temperatures before a turbine fails, and I "
                         "would like to learn how such alarms are tuned on real machines.",
-                        evidence=["c1"],
+                        "c1",
                     )
                 ],
                 [
-                    Sentence(
-                        text="I built an anomaly detector for pump sensor data in Python, so I "
-                        "have a base to start from.",
-                        evidence=["cv1"],
+                    sentence(
+                        "I'm a final-year Computer Engineering student, and I built an anomaly "
+                        "detector for pump sensor data in Python.",
+                        "profile",
+                        "cv1",
                     )
                 ],
                 [
-                    Sentence(text=profile.question, evidence=[PROFILE]),
-                    Sentence(text=profile.attachment, evidence=[PROFILE]),
+                    sentence(
+                        "Would you have 15 minutes for a call about an Erasmus+ internship from "
+                        "July 2027?",
+                        "ask",
+                        "profile",
+                    )
                 ],
             ],
-            closing=f"Best regards,\n{profile.name}",
+            closing=f"Best regards,\n{brief.profile.name}",
         )
 
 
 class DemoAuditor:
-    def audit(self, email: Email, research: Research, match: Match, cv: str) -> Review:
+    def audit(self, email: Email, brief: Brief, cv: str) -> Review:
         return Review()
 
 

@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from pydantic import ValidationError
 from pypdf import PdfReader
 
 from outreach.guards.private_data import EMAIL, PHONE
@@ -89,7 +90,12 @@ def save_profile(profile: Profile) -> Path:
 
 def load_profile() -> Profile | None:
     path = private_dir() / "profile.json"
-    return Profile.model_validate_json(path.read_text(encoding="utf-8")) if path.exists() else None
+    if not path.exists():
+        return None
+    try:
+        return Profile.model_validate_json(path.read_text(encoding="utf-8"))
+    except ValidationError:  # saved by an older version
+        return None
 
 
 def load_examples(organisation: str) -> list[str]:

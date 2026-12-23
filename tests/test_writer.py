@@ -6,56 +6,53 @@ from fakes import FakeClient, reply
 from outreach import cli, demo
 from outreach.agents.writer import ClaudeWriter
 from outreach.llm import Budget, Llm
-from outreach.models import Claim
+from outreach.models import Brief, Claim
 from outreach.paths import private_dir
 from outreach.pipeline import write_email
 from outreach.store import load_examples, load_match, load_profile, save_match
 
 RESEARCH = demo.DemoResearcher().research(demo.URL)
 MATCH = demo.DemoMatcher().match(RESEARCH, demo.CV)
+BRIEF = Brief(research=RESEARCH, match=MATCH, profile=demo.PROFILE_DATA)
+GOOD = demo.DemoWriter().write(BRIEF, None)
 DRAFT = {
-    "topic": "gearbox temperature alarms",
+    "to": None,
     "recipient": None,
-    "their_work": [
-        {
-            "text": "You flag unusual gearbox temperatures before a turbine fails.",
-            "evidence": ["c1"],
-        }
+    "subject": GOOD.subject,
+    "paragraphs": [
+        {"sentences": [sentence.model_dump() for sentence in paragraph]}
+        for paragraph in GOOD.paragraphs
     ],
-    "proof": [{"text": "I built an anomaly detector for pump sensor data.", "evidence": ["cv1"]}],
 }
-BAD = {**DRAFT, "topic": "innovative alarms"}
+BAD = {**DRAFT, "subject": "Innovative internship"}
 
 
-def write(*drafts, research=RESEARCH, examples=()):
+def write(*drafts, brief=BRIEF):
     client = FakeClient([reply(draft) for draft in drafts])
-    writer = ClaudeWriter(Llm(client, Budget()), demo.PROFILE_DATA, list(examples))
-    result = write_email(research, MATCH, demo.CV, demo.PROFILE_DATA, writer, demo.DemoAuditor())
-    return result, client
+    writer = ClaudeWriter(Llm(client, Budget()), [])
+    return write_email(brief, demo.CV, writer, demo.DemoAuditor()), client
 
 
 def sent(client, number):
     return json.loads(client.requests[number]["messages"][0]["content"])
 
 
-def test_the_model_writes_the_middle_and_the_profile_the_rest():
-    email = write(DRAFT)[0].email.render()
-    assert email.startswith("Subject: Erasmus+ internship, July 2027: gearbox temperature alarms")
-    assert demo.PROFILE_DATA.intro in email
-    assert email.endswith("My CV is attached.\n\nBest regards,\nAlex Doe")
+def test_the_draft_becomes_an_email_signed_by_the_user():
+    result, _ = write(DRAFT)
+    assert result.email == GOOD
 
 
 def test_a_rejected_draft_comes_back_with_its_problems():
     result, client = write(BAD, DRAFT)
-    assert result.email is not None
-    assert "innovative" in sent(client, 1)["problems"][0]
-    assert "innovative alarms" in sent(client, 1)["rejected_draft"]
+    assert result.email == GOOD
+    assert "Innovative" in sent(client, 1)["problems"][0]
+    assert sent(client, 1)["rejected_draft"]["subject"] == "Innovative internship"
 
 
 def test_the_writer_gets_the_chosen_facts_but_not_the_cv():
     _, client = write(DRAFT)
-    assert sent(client, 0)["cv_facts"][0]["quote"] == MATCH.cv_facts[0].quote
-    assert "Alex Doe" not in str(client.requests)
+    assert sent(client, 0)["evidence"]["cv1"] == MATCH.cv_facts[0].quote
+    assert demo.CV not in str(client.requests)
 
 
 @pytest.mark.parametrize(
@@ -71,7 +68,8 @@ def test_only_a_person_named_in_a_source_is_greeted(recipient, greeting):
     research = RESEARCH.model_copy(
         update={"sources": [source], "claims": [*RESEARCH.claims, person]}
     )
-    result, _ = write({**DRAFT, "recipient": recipient}, research=research)
+    brief = BRIEF.model_copy(update={"research": research})
+    result, _ = write({**DRAFT, "recipient": recipient}, brief=brief)
     assert result.email.greeting.startswith(greeting)
 
 
@@ -90,8 +88,12 @@ def test_the_example_for_the_same_organisation_is_left_out(home):
 
 def test_profile_and_match_are_saved(home):
     profile = demo.PROFILE_DATA
-    arguments = ["--name", profile.name, "--subject", profile.subject, "--intro", profile.intro]
-    assert cli.main(["profile", *arguments]) == 0
+    assert cli.main(["profile", "--name", profile.name, "--about", profile.about]) == 0
     assert load_profile() == profile
     save_match("Northwind Turbines", MATCH)
     assert load_match("northwind turbines") == MATCH
+
+
+def test_a_profile_from_an_older_version_has_to_be_saved_again(home):
+    (home / "profile.json").write_text('{"name": "Alex Doe", "intro": "Hi", "subject": "Hi"}')
+    assert load_profile() is None

@@ -70,7 +70,7 @@ class Match(Strict):
     decision: Literal["write", "skip"]
     reason: str = Field(min_length=1)
     claim_id: str | None = None
-    cv_facts: list[CvFact] = []
+    cv_facts: list[CvFact] = Field(default=[], max_length=2)
     to_learn: str = ""  # what the student wants to learn there
 
     @model_validator(mode="after")
@@ -81,26 +81,45 @@ class Match(Strict):
 
 
 class Profile(Strict):
-    """What is the same in every email. The user writes it once and no model changes it."""
+    """What the user says about themselves. Emails may not go beyond it."""
 
     name: str
-    subject: str  # such as "Erasmus+ internship, July 2027"
-    intro: str  # who you are and what you are looking for
-    question: str = "Would you be open to an intern for that period?"
-    attachment: str = "My CV is attached."
+    about: str  # who you are, what you are looking for and when
 
 
-PROFILE = "profile"  # the evidence id of a sentence taken from the profile
+# What every email asks for, and nothing more.
+ASK = "a 15-minute call about an Erasmus+ internship"
+
+
+class Brief(Strict):
+    """Everything an email may be based on."""
+
+    research: Research
+    match: Match
+    profile: Profile
+    confirmed: list[str] = []  # what the user says they really read or saw
+
+    @property
+    def evidence(self) -> dict[str, str]:
+        """The words behind each id that a sentence can point to."""
+        items = (*self.research.claims, *self.match.cv_facts)
+        return {
+            **{item.id: item.quote for item in items},
+            **{f"confirmed{number}": text for number, text in enumerate(self.confirmed, 1)},
+            "profile": self.profile.about,
+            "ask": ASK,
+        }
 
 
 class Sentence(Strict):
-    """A sentence of the email and the ids of the claims or CV facts behind it."""
+    """A sentence of the email and the ids of the evidence behind it."""
 
     text: str
     evidence: list[str] = []
 
 
 class Email(Strict):
+    to: str | None  # None if the organisation publishes no address
     subject: str
     greeting: str
     paragraphs: list[list[Sentence]]
@@ -115,7 +134,10 @@ class Email(Strict):
         return "\n\n".join(" ".join(s.text for s in paragraph) for paragraph in self.paragraphs)
 
     def render(self) -> str:
-        return f"Subject: {self.subject}\n\n{self.greeting}\n\n{self.body}\n\n{self.closing}"
+        to = self.to or "(no published address found)"
+        return (
+            f"To: {to}\nSubject: {self.subject}\n\n{self.greeting}\n\n{self.body}\n\n{self.closing}"
+        )
 
 
 class Review(Strict):

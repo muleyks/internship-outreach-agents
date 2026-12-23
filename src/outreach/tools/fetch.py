@@ -11,7 +11,7 @@ import re
 import time
 from collections.abc import Callable
 from datetime import UTC, datetime
-from urllib.parse import urldefrag, urljoin, urlsplit
+from urllib.parse import unquote, urldefrag, urljoin, urlsplit
 
 import httpx
 from bs4 import BeautifulSoup
@@ -214,5 +214,9 @@ def visible_text(soup: BeautifulSoup) -> str:
         style = str(tag.get("style", "")).replace(" ", "").lower()
         if tag.has_attr("hidden") or tag.get("aria-hidden") == "true" or HIDDEN_STYLE.search(style):
             tag.decompose()
+    for tag in soup.select('a[href^="mailto:"]'):
+        address = unquote(tag["href"][len("mailto:") :].split("?")[0])
+        if address and address not in tag.get_text():
+            tag.append(f" ({address})")  # published, but only as the target of the link
     lines = (" ".join(line.split()) for line in soup.get_text("\n").splitlines())
     return "\n".join(line for line in lines if line)
