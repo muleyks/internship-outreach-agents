@@ -15,11 +15,12 @@ from outreach.agents.matcher import ClaudeMatcher
 from outreach.agents.researcher import ClaudeResearcher, ResearchFailed
 from outreach.agents.writer import ClaudeWriter
 from outreach.llm import Budget, BudgetExceeded, Llm, NoAnswer
-from outreach.models import Brief, Email, Profile, SavedDraft
+from outreach.models import Brief, Email, Match, Profile, Research, SavedDraft
 from outreach.paths import private_dir
 from outreach.pipeline import Revision, run, write_email
 from outreach.store import (
     export_mail,
+    find_research,
     load_cv,
     load_draft,
     load_examples,
@@ -33,6 +34,7 @@ from outreach.store import (
     save_profile,
     save_research,
     save_source,
+    saved_names,
 )
 from outreach.tools.fetch import Fetcher, Unreadable, pasted_source
 from outreach.tools.papers import search_papers
@@ -60,6 +62,7 @@ def main(argv: list[str] | None = None) -> int:
     research.add_argument(
         "--allow", action="append", default=[], metavar="HOST", help="another site it may read"
     )
+    _add_again(research)
     research.set_defaults(handler=_research)
 
     cv = commands.add_parser("cv", help="save your CV (PDF or text) for the later steps")
@@ -68,6 +71,7 @@ def main(argv: list[str] | None = None) -> int:
 
     match = commands.add_parser("match", help="link saved research to your CV (uses the API)")
     match.add_argument("organisation", help="the name that 'outreach research' printed")
+    _add_again(match)
     match.set_defaults(handler=_match)
 
     profile = commands.add_parser("profile", help="save who you are and what you look for")
@@ -90,6 +94,7 @@ def main(argv: list[str] | None = None) -> int:
         metavar="TEXT",
         help='something of theirs you really read or saw, such as "I read your article on drift"',
     )
+    _add_again(write)
     write.set_defaults(handler=_write)
 
     show = commands.add_parser("show", help="show the last draft again and save it as a file, free")
@@ -119,6 +124,24 @@ def main(argv: list[str] | None = None) -> int:
 
     args = parser.parse_args(argv)
     return args.handler(args)
+
+
+def _add_again(command: argparse.ArgumentParser) -> None:
+    command.add_argument(
+        "--again", action="store_true", help="pay for a new result although one is saved"
+    )
+
+
+def _free(what: str) -> None:
+    print(f"{what} is already saved, so this cost nothing. For a new one, add --again.\n")
+
+
+def _unknown(organisation: str) -> int:
+    print(f'Nothing is saved for "{organisation}".', file=sys.stderr)
+    if names := saved_names():
+        print("Saved names:", *names, sep="\n  ", file=sys.stderr)
+    print("For a new organisation, run: outreach research URL", file=sys.stderr)
+    return 1
 
 
 def _demo(args: argparse.Namespace) -> int:
@@ -170,6 +193,9 @@ def _has_api_key() -> bool:
 
 
 def _research(args: argparse.Namespace) -> int:
+    if not args.again and (saved := find_research(args.url)):
+        _free("This research")
+        return _print_research(saved)
     if not _has_api_key():
         return 1
     budget = Budget()
@@ -187,13 +213,18 @@ def _research(args: argparse.Namespace) -> int:
         return 1
     finally:
         print(f"Cost: ${budget.spent:.3f}", file=sys.stderr)
+    save_research(research)
+    return _print_research(research)
+
+
+def _print_research(research: Research) -> int:
     urls = {source.id: source.url for source in research.sources}
     print(research.organisation)
     for claim in research.claims:
         print(f'\n- {claim.text}\n  "{claim.quote}"\n  {urls[claim.source_id]}')
     for note in research.notes:
         print(f"\n! {note}")
-    print(f"\nSaved to {save_research(research)}")
+    print(f'\nNext: outreach match "{research.organisation}"')
     return 0
 
 
@@ -210,8 +241,10 @@ def _cv(args: argparse.Namespace) -> int:
 def _match(args: argparse.Namespace) -> int:
     research, cv = load_research(args.organisation), load_cv()
     if research is None:
-        print("No saved research with that name. Run: outreach research URL", file=sys.stderr)
-        return 1
+        return _unknown(args.organisation)
+    if not args.again and (saved := load_match(args.organisation)):
+        _free("This match")
+        return _print_match(research, saved)
     if cv is None:
         print("No CV yet. Run: outreach cv FILE", file=sys.stderr)
         return 1
@@ -226,6 +259,10 @@ def _match(args: argparse.Namespace) -> int:
     finally:
         print(f"Cost: ${budget.spent:.3f}", file=sys.stderr)
     save_match(research.organisation, match)
+    return _print_match(research, match)
+
+
+def _print_match(research: Research, match: Match) -> int:
     if match.decision == "skip":
         print(f"DO NOT WRITE to {research.organisation}.\nWhy: {match.reason}")
         return 0
@@ -249,10 +286,17 @@ def _profile(args: argparse.Namespace) -> int:
 def _write(args: argparse.Namespace) -> int:
     if _already_sent(args.organisation):
         return 1
+    draft = load_draft(args.organisation)
+    # A draft that failed the checks is no use to anyone, so it does not count as written.
+    if draft and draft.passed and not args.again:
+        _free("This email")
+        return _print_draft(args.organisation, draft)
     research, match = load_research(args.organisation), load_match(args.organisation)
     cv, profile = load_cv(), load_profile()
-    if research is None or match is None or cv is None:
-        print("Run first: outreach research, outreach cv, outreach match", file=sys.stderr)
+    if research is None:
+        return _unknown(args.organisation)
+    if match is None or cv is None:
+        print("Run first: outreach cv, outreach match", file=sys.stderr)
         return 1
     if profile is None:
         print("No profile yet. See: outreach profile --help", file=sys.stderr)
@@ -306,6 +350,8 @@ def _write(args: argparse.Namespace) -> int:
 def _show(args: argparse.Namespace) -> int:
     draft = load_draft(args.organisation)
     if draft is None:
+        if load_research(args.organisation) is None:
+            return _unknown(args.organisation)
         print("No saved draft. Run: outreach write", file=sys.stderr)
         return 1
     if args.plain:

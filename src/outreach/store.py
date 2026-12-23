@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from pydantic import ValidationError
 from pypdf import PdfReader
@@ -36,6 +37,8 @@ def save_research(research: Research) -> Path:
     folder.mkdir(exist_ok=True)
     path = folder / f"{_file_name(research.organisation)}.json"
     path.write_text(research.model_dump_json(indent=2), encoding="utf-8")
+    # The old match points to claims by id, and the new research has other claims.
+    (private_dir() / "matches" / path.name).unlink(missing_ok=True)
     return path
 
 
@@ -44,6 +47,29 @@ def load_research(organisation: str) -> Research | None:
     if not path.exists():
         return None
     return Research.model_validate_json(path.read_text(encoding="utf-8"))
+
+
+def find_research(url: str) -> Research | None:
+    """The saved research that read this page, if any."""
+    for research in _all_research():
+        if _page(url) in {_page(source.url) for source in research.sources}:
+            return research
+    return None
+
+
+def saved_names() -> list[str]:
+    return [research.organisation for research in _all_research()]
+
+
+def _all_research() -> list[Research]:
+    files = sorted((private_dir() / "research").glob("*.json"))
+    return [Research.model_validate_json(file.read_text(encoding="utf-8")) for file in files]
+
+
+def _page(url: str) -> tuple[str, str, str]:
+    """http or https, www or not, a slash at the end or not: the same page."""
+    parts = urlsplit(url if "//" in url else f"https://{url}")
+    return (parts.hostname or "").removeprefix("www."), parts.path.rstrip("/"), parts.query
 
 
 def _file_name(organisation: str) -> str:

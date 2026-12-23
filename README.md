@@ -116,6 +116,9 @@ outreach reply "Example Energy" "Call on Monday"
 outreach remind "Example Energy" 2027-01-20      # the default is 10 days after sending
 ```
 
+A result that is already saved is shown again for free. `research`, `match` and `write` pay for a
+new one only if you add `--again`, or if the last draft did not pass the checks.
+
 ### Research
 
 The researcher follows robots.txt, waits between requests and never tries to get past a login or a
@@ -158,8 +161,8 @@ statement or a broken rule stops the email. Notes on style are shown to you. A r
 back to the writer at most twice.
 
 Every email is saved as a text file in `~/Documents/outreach-mails` (`OUTREACH_MAILS` changes the
-folder). An existing file is never overwritten, so your edits are safe. `outreach show` prints the last draft
-again for free, and saves the file if it is missing.
+folder). An existing file is never overwritten, so your edits are safe. `outreach show` prints the last
+draft again for free, and saves the file if it is missing.
 
 Emails you like can go into `~/.outreach/examples/` as `.txt` files. The writer takes their tone.
 
