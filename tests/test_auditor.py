@@ -18,7 +18,7 @@ from outreach.pipeline import write_email
 
 RESEARCH = demo.DemoResearcher().research(demo.URL)
 MATCH = demo.DemoMatcher().match(RESEARCH, demo.CV)
-BRIEF = Brief(research=RESEARCH, match=MATCH, profile=demo.PROFILE_DATA)
+BRIEF = Brief(research=RESEARCH, match=MATCH, profile=demo.PROFILE_DATA, found=demo.FOUND)
 GOOD = demo.DemoWriter().write(BRIEF, None)
 
 

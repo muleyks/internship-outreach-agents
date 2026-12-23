@@ -12,6 +12,7 @@ from outreach.models import Brief, Email
 
 MAX_WORDS = 300
 MAX_SUBJECT_WORDS = 8
+MAX_SENTENCES = 6
 
 PLACEHOLDER = re.compile(r"[\[\]{}<>]|\b(?:TODO|TBD|XX+)\b|_{3,}|\.{3}|…")
 ADDRESS = re.compile(r"https?://\S+|\S+@\S+|\b[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}\b\S*")
@@ -29,7 +30,7 @@ STOCK_PHRASES = re.compile(
 )
 # "I read your article": only the user knows whether that is true.
 SAYS_THEY_SAW_IT = re.compile(
-    r"\bI\b[^.?!]{0,30}\b(?:read|saw|seen|watched|came across|noticed|enjoyed|follow(?:ed|ing)?)\b"
+    r"\bI\b[^.?!]{0,30}\b(read|saw|seen|watched|came across|noticed|enjoyed|follow(?:ed|ing)?)\b"
     r"[^.?!]{0,60}\byour?\b"
 )
 
@@ -41,6 +42,10 @@ def draft_problems(email: Email, brief: Brief) -> list[str]:
     words = len(email.body.split())
     if words > MAX_WORDS:
         problems.append(f"The email has {words} words. The limit is {MAX_WORDS}.")
+    if len(email.sentences) > MAX_SENTENCES:
+        problems.append(
+            f"The email has {len(email.sentences)} sentences. The limit is {MAX_SENTENCES}."
+        )
     if len(email.subject.split()) > MAX_SUBJECT_WORDS or "\n" in email.subject:
         problems.append(f"The subject must be one line of at most {MAX_SUBJECT_WORDS} words.")
     if "intern" not in email.subject.lower():
@@ -50,9 +55,12 @@ def draft_problems(email: Email, brief: Brief) -> list[str]:
             f"The address {email.to} is not in any source. Use a published one or null."
         )
 
-    if brief.match.claim_id not in (email.sentences[0].evidence if email.sentences else []):
+    opening = email.paragraphs[0] if email.paragraphs else []
+    if not opening or "found" not in opening[0].evidence:
+        problems.append("The first sentence must say how the student found them (found).")
+    if not any(brief.match.claim_id in sentence.evidence for sentence in opening):
         problems.append(
-            f"The first sentence must be about {brief.match.claim_id}, the work you write about."
+            f"The first paragraph must name {brief.match.claim_id}, the work you write about."
         )
     used = {name for sentence in email.sentences for name in sentence.evidence}
     if not used & {fact.id for fact in brief.match.cv_facts}:
@@ -62,6 +70,8 @@ def draft_problems(email: Email, brief: Brief) -> list[str]:
     asks = [sentence for sentence in email.sentences if "ask" in sentence.evidence]
     if len(asks) != 1 or "15" not in asks[0].text:
         problems.append("Exactly one sentence must ask for the 15-minute call (ask).")
+    elif email.sentences[-1] is not asks[0]:
+        problems.append("The request for the call must be the last sentence.")
 
     for sentence in email.sentences:
         behind = " ".join(evidence.get(name, "") for name in sentence.evidence)
@@ -70,8 +80,8 @@ def draft_problems(email: Email, brief: Brief) -> list[str]:
             found.append("it needs the id of the evidence behind it.")
         if "?" in sentence.text and sentence not in asks:
             found.append("the only question in the email is the one that asks for the call.")
-        confirmed = any(name.startswith("confirmed") for name in sentence.evidence)
-        if SAYS_THEY_SAW_IT.search(sentence.text) and not confirmed:
+        said = SAYS_THEY_SAW_IT.search(sentence.text)
+        if said and not _is_confirmed(said[1], sentence.evidence, brief):
             found.append("the student has not confirmed having read or seen this.")
         problems.extend(f'"{sentence.text}": {problem}' for problem in found)
 
@@ -79,6 +89,13 @@ def draft_problems(email: Email, brief: Brief) -> list[str]:
     for text in (email.subject, email.greeting):
         problems.extend(f'"{text}": {problem}' for problem in _sentence_problems(text, everything))
     return problems
+
+
+def _is_confirmed(verb: str, names: list[str], brief: Brief) -> bool:
+    """How they found the organisation counts only if the user used the same word for it."""
+    if any(name.startswith("confirmed") for name in names):
+        return True
+    return "found" in names and verb in brief.found
 
 
 def _is_published(address: str, brief: Brief) -> bool:

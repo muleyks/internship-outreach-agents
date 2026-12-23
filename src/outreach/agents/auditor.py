@@ -36,15 +36,19 @@ team's result told as the student's own, or a cause that the evidence does not g
 - it gives a result without a limit that the CV itself puts on that result, such as a gain that \
 came from a flaw in the data. The reader has the CV and would see what was left out
 - it says that the student read, saw or follows something of theirs without evidence whose id \
-starts with "confirmed"
+starts with "confirmed", or found
+- it adds to how the student found the organisation. Only the student knows that, so found is all \
+there is
 A wish, a plan or a polite request needs no proof, as long as it contains no unsupported fact. \
 Plain words for the same thing are fine.
 
 These are the student's rules for the email as a whole:
-- It opens with concrete work of this organisation, not with a general interest in it.
+- It opens with how the student found the organisation and names concrete work of theirs, not a \
+general interest in them.
+- It then says who the student is and why they are writing, and ends with the request.
 - It explains how their problem relates to the student's experience. This is met if some sentence \
 names what the two have in common, even briefly. It is broken only if the reader has to guess.
-- It says who the student is and uses at most two experiences. It does not list the CV.
+- It uses at most two experiences. It does not list the CV.
 - It asks for one small thing: a 15-minute call about an Erasmus+ internship.
 - The subject is concrete and shows that this is about an internship.
 - It has no flattery and no promise to solve the organisation's problems.

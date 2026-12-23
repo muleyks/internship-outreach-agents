@@ -21,6 +21,7 @@ from outreach.pipeline import Agents, Revision
 URL = "https://northwind-turbines.example"
 PAGE = "Northwind Turbines flags unusual gearbox temperatures before a turbine fails."
 CV = "Alex Doe. Built an anomaly detector for pump sensor data in Python."
+FOUND = "I found Northwind Turbines while looking for companies that work on wind turbine faults."
 
 PROFILE_DATA = Profile(
     name="Alex Doe",
@@ -69,10 +70,11 @@ class DemoWriter:
             paragraphs=[
                 [
                     sentence(
-                        "You flag unusual gearbox temperatures before a turbine fails, and I "
-                        "would like to learn how such alarms are tuned on real machines.",
-                        "c1",
-                    )
+                        "I found Northwind Turbines while looking for companies that work on wind "
+                        "turbine faults.",
+                        "found",
+                    ),
+                    sentence("You flag unusual gearbox temperatures before a turbine fails.", "c1"),
                 ],
                 [
                     sentence(
@@ -82,14 +84,18 @@ class DemoWriter:
                         "cv1",
                     ),
                     sentence(
-                        "Both come down to finding readings that do not look normal.", "c1", "cv1"
+                        "Both come down to finding readings that do not look normal, and I would "
+                        "like to learn how such alarms are tuned on real machines.",
+                        "c1",
+                        "cv1",
                     ),
                 ],
                 [
                     sentence(
-                        "Would you have 15 minutes for a call about an Erasmus+ internship from "
-                        "July 2027?",
+                        "Would you have 15 minutes for a call about gearbox alarms and an Erasmus+ "
+                        "internship from July 2027?",
                         "ask",
+                        "c1",
                         "profile",
                     )
                 ],

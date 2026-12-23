@@ -22,7 +22,7 @@ from outreach.store import (
 
 RESEARCH = demo.DemoResearcher().research(demo.URL)
 MATCH = demo.DemoMatcher().match(RESEARCH, demo.CV)
-BRIEF = Brief(research=RESEARCH, match=MATCH, profile=demo.PROFILE_DATA)
+BRIEF = Brief(research=RESEARCH, match=MATCH, profile=demo.PROFILE_DATA, found=demo.FOUND)
 GOOD = demo.DemoWriter().write(BRIEF, None)
 DRAFT = {
     "to": None,
@@ -124,6 +124,12 @@ def test_a_rejected_draft_is_shown_with_a_clear_mark(home, capsys):
         assert text in shown
 
 
+def test_nothing_is_written_until_the_user_says_how_they_found_them(home, capsys):
+    with pytest.raises(SystemExit):
+        cli.main(["write", "Northwind Turbines"])
+    assert "--found" in capsys.readouterr().err
+
+
 def test_a_draft_that_was_paid_for_survives_a_later_failure(home, tmp_path, monkeypatch, capsys):
     cv = tmp_path / "cv.txt"
     cv.write_text(demo.CV)
@@ -135,7 +141,7 @@ def test_a_draft_that_was_paid_for_survives_a_later_failure(home, tmp_path, monk
     # The first draft is rejected by the checks in code, then the model stops early.
     client = FakeClient([reply(BAD), reply(DRAFT, stop_reason="max_tokens")])
     monkeypatch.setattr(cli.anthropic, "Anthropic", lambda: client)
-    assert cli.main(["write", "Northwind Turbines"]) == 1
+    assert cli.main(["write", "Northwind Turbines", "--found", demo.FOUND]) == 1
     assert "stopped early" in capsys.readouterr().err
     cli.main(["show", "Northwind Turbines"])
     assert "Innovative internship" in capsys.readouterr().out

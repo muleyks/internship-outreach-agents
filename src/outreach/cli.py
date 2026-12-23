@@ -76,6 +76,12 @@ def main(argv: list[str] | None = None) -> int:
     write = commands.add_parser("write", help="write the email for a saved match (uses the API)")
     write.add_argument("organisation")
     write.add_argument(
+        "--found",
+        required=True,
+        metavar="TEXT",
+        help='how you really found them, such as "I found you in the speaker list of WindEurope"',
+    )
+    write.add_argument(
         "--confirm",
         action="append",
         default=[],
@@ -93,7 +99,7 @@ def main(argv: list[str] | None = None) -> int:
 
 
 def _demo(args: argparse.Namespace) -> int:
-    result = run(demo.URL, demo.CV, demo.PROFILE_DATA, demo.demo_agents())
+    result = run(demo.URL, demo.CV, demo.PROFILE_DATA, demo.FOUND, demo.demo_agents())
     if result.email:
         print(result.email.render())
         return 0
@@ -227,9 +233,18 @@ def _write(args: argparse.Namespace) -> int:
     if match.decision == "skip":
         print(f"Do not write.\n{match.reason}")
         return 0
+    if not args.found.strip():
+        print("--found is empty. Only you know how you found them.", file=sys.stderr)
+        return 1
     if not _has_api_key():
         return 1
-    brief = Brief(research=research, match=match, profile=profile, confirmed=args.confirm)
+    brief = Brief(
+        research=research,
+        match=match,
+        profile=profile,
+        found=args.found,
+        confirmed=args.confirm,
+    )
     budget = Budget()
     llm = Llm(anthropic.Anthropic(), budget)
     writer = ClaudeWriter(llm, load_examples(research.organisation))

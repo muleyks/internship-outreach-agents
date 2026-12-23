@@ -82,28 +82,30 @@ A link whose quote is not in your CV is never used.
 ```bash
 outreach profile --name "Alex Doe" \
   --about "I'm a final-year student, looking for an internship from July 2027."
-outreach write "Example Energy"
+outreach write "Example Energy" --found "I found you while looking for wind energy companies"
 ```
 
-The writer drafts the whole email. It opens with one concrete thing they do, explains the link to at
-most two of your experiences, and asks for a 15-minute call. Two checks follow, and a rejected draft
-goes back to the writer up to two times.
+The writer drafts the whole email in three short paragraphs: how you found them and what they do,
+who you are and why you write, and one request for a 15-minute call. Only you know how you found
+them, so `--found` is required and the writer may not add to it. Two checks follow, and a rejected
+draft goes back to the writer up to two times.
 
 **Code** checks what can be counted or compared:
 
-- at most 300 words, at most 8 words in the subject, and no placeholders or stock phrases
+- at most 6 sentences and 300 words, at most 8 words in the subject, and no placeholders or stock
+  phrases
+- it opens with how you found them and their work, and ends with the only request
 - every sentence names its evidence, and every number, month and link is in that evidence
 - the recipient's address is published in a source, never guessed from a name
 - "I read your article" is refused unless you pass `--confirm "I read your article on ..."`
 
 **The auditor**, a separate model call, judges the rest: whether each sentence says more than its
-evidence, and whether the link is explained. It never sees why the other
-agents made their choices. It can be wrong, so read the email before you use it.
+evidence, and whether the link is explained. It never sees why the other agents made their choices.
+It can be wrong, so read the email before you use it.
 
-The auditor sorts what it finds. An unsupported statement, a result
-without the limit your CV puts on it, or a broken rule stops the email. Notes on
-style do not: you see them below the draft and decide. A draft that never passes is still shown,
-clearly marked, and `outreach show "Example Energy"` shows the last draft again for free.
+The auditor sorts what it finds. An unsupported statement, a result without the limit your
+CV puts on it, or a broken rule stops the email. Notes on style do not: you see them below the draft
+and decide. A draft that never passes is still shown, clearly marked, and `outreach show "Example Energy"` shows the last draft again for free.
 
 The tool writes only to people. It does not search for postings or fill in forms, and it stops if an
 organisation accepts applications only that way.

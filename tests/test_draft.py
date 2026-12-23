@@ -4,7 +4,7 @@
 import pytest
 
 from outreach import demo
-from outreach.guards.draft import MAX_WORDS, draft_problems
+from outreach.guards.draft import MAX_SENTENCES, MAX_WORDS, draft_problems
 from outreach.models import Brief, Claim, Sentence
 
 RESEARCH = demo.DemoResearcher().research(demo.URL)
@@ -12,6 +12,7 @@ BRIEF = Brief(
     research=RESEARCH,
     match=demo.DemoMatcher().match(RESEARCH, demo.CV),
     profile=demo.PROFILE_DATA,
+    found=demo.FOUND,
 )
 GOOD = demo.DemoWriter().write(BRIEF, None)
 
@@ -21,8 +22,9 @@ def problems(brief=BRIEF, **changes):
 
 
 def with_sentence(text, *evidence):
-    """The paragraphs of the good email plus one more sentence."""
-    return [*GOOD.paragraphs, [Sentence(text=text, evidence=list(evidence))]]
+    """The good email with one more sentence before the request."""
+    *start, request = GOOD.paragraphs
+    return [*start, [Sentence(text=text, evidence=list(evidence))], request]
 
 
 def test_a_good_draft_has_no_problems():
@@ -62,6 +64,13 @@ def test_the_student_may_say_what_they_confirmed():
     assert problems(brief, paragraphs=paragraphs) == []
 
 
+@pytest.mark.parametrize(("verb", "allowed"), [("saw", True), ("read", False)])
+def test_how_they_found_them_confirms_only_what_it_says(verb, allowed):
+    brief = BRIEF.model_copy(update={"found": "I saw your talk on gearboxes"})
+    paragraphs = with_sentence(f"I {verb} your talk on gearboxes.", "found")
+    assert (problems(brief, paragraphs=paragraphs) == []) is allowed
+
+
 def test_talking_about_ones_own_findings_is_not_mistaken_for_reading_theirs():
     paragraphs = with_sentence("In that project I saw that some alarms were false.", "cv1")
     assert problems(paragraphs=paragraphs) == []
@@ -87,9 +96,26 @@ def test_the_subject(subject, expected):
     assert found == [] if expected is None else expected in found[0]
 
 
-def test_the_email_opens_with_their_work():
+def test_the_email_opens_with_how_the_student_found_them():
     about_me_first = [GOOD.paragraphs[1], GOOD.paragraphs[0], GOOD.paragraphs[2]]
-    assert "first sentence" in problems(paragraphs=about_me_first)[0]
+    assert "how the student found them" in problems(paragraphs=about_me_first)[0]
+
+
+def test_the_opening_names_their_work():
+    vague = [Sentence(text=demo.FOUND, evidence=["found"])]
+    assert "must name c1" in problems(paragraphs=[vague, *GOOD.paragraphs[1:]])[0]
+
+
+def test_the_email_ends_with_the_request():
+    early = [GOOD.paragraphs[0], GOOD.paragraphs[2], GOOD.paragraphs[1]]
+    assert problems(paragraphs=early) == ["The request for the call must be the last sentence."]
+
+
+@pytest.mark.parametrize(("count", "allowed"), [(MAX_SENTENCES, True), (MAX_SENTENCES + 1, False)])
+def test_the_sentence_limit(count, allowed):
+    extra = [Sentence(text="You monitor turbines.", evidence=["c1"])]
+    paragraphs = [*GOOD.paragraphs[:2], extra * (count - len(GOOD.sentences)), GOOD.paragraphs[2]]
+    assert (problems(paragraphs=paragraphs) == []) is allowed
 
 
 def test_the_email_asks_for_one_call():

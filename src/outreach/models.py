@@ -97,6 +97,7 @@ class Brief(Strict):
     research: Research
     match: Match
     profile: Profile
+    found: str = Field(min_length=1)  # how the user says they found the organisation
     confirmed: list[str] = []  # what the user says they really read or saw
 
     @property
@@ -106,6 +107,7 @@ class Brief(Strict):
         return {
             **{item.id: item.quote for item in items},
             **{f"confirmed{number}": text for number, text in enumerate(self.confirmed, 1)},
+            "found": self.found,
             "profile": self.profile.about,
             "ask": ASK,
         }

@@ -129,7 +129,13 @@ def test_the_pipeline_refuses_an_invented_experience_from_any_matcher():
             return Match(decision="write", reason="Trust me.", claim_id="c1", cv_facts=[fact])
 
     with pytest.raises(ValueError, match="word for word"):
-        run(demo.URL, demo.CV, demo.PROFILE_DATA, replace(demo.demo_agents(), matcher=Liar()))
+        run(
+            demo.URL,
+            demo.CV,
+            demo.PROFILE_DATA,
+            demo.FOUND,
+            replace(demo.demo_agents(), matcher=Liar()),
+        )
 
 
 def test_contact_details_are_removed_from_the_saved_cv(tmp_path, monkeypatch):

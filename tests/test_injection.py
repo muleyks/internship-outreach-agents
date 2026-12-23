@@ -111,6 +111,7 @@ def test_the_cv_never_reaches_the_step_that_reads_web_pages():
         HOME,
         f"{demo.CV} {marker}",
         demo.PROFILE_DATA,
+        demo.FOUND,
         replace(demo.demo_agents(), researcher=researcher),
     )
     assert len(client.requests) == 2

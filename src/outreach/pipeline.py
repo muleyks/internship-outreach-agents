@@ -59,11 +59,11 @@ class Result:
     rejected: Revision | None = None  # kept apart from `email`, so it cannot be sent by accident
 
 
-def run(url: str, cv: str, profile: Profile, agents: Agents) -> Result:
+def run(url: str, cv: str, profile: Profile, found: str, agents: Agents) -> Result:
     """Return an email that passed the audit, or the reason there is none."""
     research = agents.researcher.research(url)
     match = agents.matcher.match(research, cv)
-    brief = Brief(research=research, match=match, profile=profile)
+    brief = Brief(research=research, match=match, profile=profile, found=found)
     return write_email(brief, cv, agents.writer, agents.auditor)
 
 

@@ -20,20 +20,19 @@ SYSTEM = """\
 You write a cold email from a student to someone at an organisation. The goal is a short call \
 about an Erasmus+ internship. The reader is busy, probably an engineer or a founder.
 
-What the email contains, in this order:
-1. Their work. Open with one concrete thing the organisation does, from the claim called claim_id. \
-Never open with the student or with a general interest in the organisation.
-2. The link. Name in one plain sentence what their problem and the student's experience have in \
-common. "I worked on a related problem" explains nothing. "Both come down to telling a real fault \
-from a bad sensor" does. Then say what the student would like to learn there.
-3. The student. Who they are, from profile, and at most two experiences that matter for this work, \
-from the CV facts. Do not list the CV.
-Parts 2 and 3 can share a paragraph. Tell each experience once, with what came out of it, at the \
-point where the link needs it.
-4. The request. One sentence, and the only question: a 15-minute call about an Erasmus+ internship.
+The email has three short paragraphs, in this order:
+1. How the student found them, from found, and the concrete thing they do that this email is \
+about, from the claim called claim_id. One sentence, or two if one would be crowded.
+2. Who the student is, from profile, and why they are writing. The why is the link: name in plain \
+words what the organisation's problem and one experience from the CV facts have in common, and \
+what the student would like to learn there. "I worked on a related problem" explains nothing. \
+"Both come down to telling a real fault from a bad sensor" does. Use a second experience only if \
+the link is unclear without it. Two or three sentences.
+3. The request. One sentence, the last one and the only question: a 15-minute call about an \
+Erasmus+ internship. Make it specific by naming the topic the call would be about.
 
-300 words is the upper limit, not a target. Stop when there is nothing concrete left to say. Most \
-good emails need about half of that or less.
+The whole email has at most 6 sentences and should fit on a phone screen, so aim for about 100 \
+words. Keep the sentences short all the same: cut content instead of packing more into each one.
 
 The subject has at most 8 words, is concrete and shows that this is about an internship.
 
@@ -50,8 +49,11 @@ that a limit is missing and the evidence does not contain it, leave the result o
 its title, and leave out abbreviations and jargon the reader would not know.
 - No flattery, no stock phrases, no long dashes, no placeholders.
 
+found is the student's own account. Keep to it: do not add where, when or why they found the \
+organisation, or what they thought of it.
+
 Never write that the student read, saw or follows something of theirs, unless an evidence id that \
-starts with "confirmed" says so. State what they do instead.
+starts with "confirmed", or found, says so. State what they do instead.
 
 Every sentence lists the ids of the evidence it rests on.
 
