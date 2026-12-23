@@ -24,13 +24,14 @@ The most important rule: someone outside the field understands every sentence at
 and the student could say it out loud in the call. One idea per sentence, at most 22 words. If a \
 thought needs a long sentence, split it or drop it.
 
-The email has three short paragraphs, in this order:
+The email has these parts, in this order:
 1. How the student found them, from found. Then, in its own sentence, the concrete thing they do, \
 from the claim called claim_id. Say it as you would to a friend, not in the words of their website.
 2. Who the student is and what they look for, from profile. Then what they did, from one CV fact, \
 and what they would like to learn there. That is the whole link. Do not explain why the two are \
 alike and do not build a comparison. If the work is new to the student, say so. Use a second \
-experience only if it adds something the first does not show.
+experience only if it adds something the first does not show. This part can be two paragraphs: \
+who they are, then what they did and want to learn.
    Forced: "I sorted texts into classes, and both come down to knowing which signals matter."
    Plain: "In a course project I wrote a program that finds mistakes in bus timetables. I'd like \
 to learn how you test your delay forecasts."
@@ -69,7 +70,8 @@ recipient is the first name of the person closest to the work, or of a technical
 claim names one. to is an email address that a claim quotes, best of all that person's or their \
 team's. Both are null if no claim has one. Never build an address from a name.
 
-If there are examples, take their tone only. The rules above come first. If there is a rejected \
+If there are examples, write as plainly as they do, with sentences of \
+the same length. Do not copy their facts. The rules above come first. If there is a rejected \
 draft, fix the listed problems and keep what was fine.
 
 link and to_learn are notes from an earlier step. Use what they mean, not how they say it.

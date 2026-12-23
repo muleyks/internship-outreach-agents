@@ -157,7 +157,7 @@ comparisons ("both come down to"), no placeholders or stock phrases, every numbe
 in the evidence, and a recipient address that is published in a source. "I read your article" is
 refused unless you pass `--confirm "I read ..."`.
 
-The auditor judges the rest, whether a sentence says more than its evidence, and whether it is clear
+The auditor judges the rest: whether a sentence says more than its evidence, and whether it is clear
 at first reading. An unsupported statement, an unclear sentence or a broken rule stops the email.
 Notes on style are shown to you. A rejected draft goes back to the writer at most twice.
 
@@ -165,7 +165,7 @@ Every email is saved as a text file in `~/Documents/outreach-mails` (`OUTREACH_M
 folder). An existing file is never overwritten, so your edits are safe. `outreach show` prints the last
 draft again for free, and saves the file if it is missing.
 
-Emails you like can go into `~/.outreach/examples/` as `.txt` files. The writer takes their tone.
+Emails you like can go into `~/.outreach/examples/` as `.txt` files. The writer takes their style.
 
 ## Cost
 
