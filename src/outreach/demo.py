@@ -78,25 +78,21 @@ class DemoWriter:
                 ],
                 [
                     sentence(
-                        "I'm a final-year Computer Engineering student, and I built an anomaly "
-                        "detector for pump sensor data in Python.",
+                        "I'm a final-year Computer Engineering student, looking for an internship "
+                        "from July 2027.",
                         "profile",
-                        "cv1",
                     ),
+                    sentence("I built a program that finds odd readings in pump data.", "cv1"),
                     sentence(
-                        "Both come down to finding readings that do not look normal, and I would "
-                        "like to learn how such alarms are tuned on real machines.",
+                        "Turbines are new to me, and I'd like to learn how you decide when to "
+                        "raise an alarm.",
                         "c1",
-                        "cv1",
                     ),
                 ],
                 [
                     sentence(
-                        "Would you have 15 minutes for a call about gearbox alarms and an Erasmus+ "
-                        "internship from July 2027?",
+                        "Would you be open to a 15-minute call about an Erasmus+ internship?",
                         "ask",
-                        "c1",
-                        "profile",
                     )
                 ],
             ],

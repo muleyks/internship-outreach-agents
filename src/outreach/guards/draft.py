@@ -12,7 +12,8 @@ from outreach.models import Brief, Email, Research
 
 MAX_WORDS = 300
 MAX_SUBJECT_WORDS = 8
-MAX_SENTENCES = 6
+MAX_SENTENCES = 10
+MAX_SENTENCE_WORDS = 22
 
 PLACEHOLDER = re.compile(r"[\[\]{}<>]|\b(?:TODO|TBD|XX+)\b|_{3,}|\.{3}|…")
 ADDRESS = re.compile(r"https?://\S+|\S+@\S+|\b[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}\b\S*")
@@ -26,6 +27,12 @@ STOCK_PHRASES = re.compile(
     r"i am writing to|i'm writing to|hope this (?:e-?mail )?finds you|valuable experience|"
     r"interested in (?:working|interning|joining|an internship)|"
     r"(?:work|intern) (?:at|for) your (?:company|organi[sz]ation))\b",
+    re.IGNORECASE,
+)
+# Phrases that announce a comparison. They turned up where the link was forced.
+FORCED_LINK = re.compile(
+    r"\bboth (?:come|comes|boil) down to\b|\bthe link is\b|\bin the same way\b|"
+    r"\b(?:just )?like you,|\bsimilarly\b",
     re.IGNORECASE,
 )
 # "I read your article": only the user knows whether that is true.
@@ -78,6 +85,10 @@ def draft_problems(email: Email, brief: Brief) -> list[str]:
         found = _sentence_problems(sentence.text, behind)
         if not sentence.evidence or not set(sentence.evidence) <= set(evidence):
             found.append("it needs the id of the evidence behind it.")
+        if (length := len(sentence.text.split())) > MAX_SENTENCE_WORDS:
+            found.append(f"it has {length} words. Split it, {MAX_SENTENCE_WORDS} is the limit.")
+        if match := FORCED_LINK.search(sentence.text):
+            found.append(f'it argues a comparison ("{match[0]}"). Say what you did and stop.')
         if "?" in sentence.text and sentence not in asks:
             found.append("the only question in the email is the one that asks for the call.")
         said = SAYS_THEY_SAW_IT.search(sentence.text)

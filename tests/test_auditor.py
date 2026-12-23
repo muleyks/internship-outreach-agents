@@ -144,8 +144,27 @@ def test_the_real_model_stops_a_result_whose_limit_is_only_in_the_cv():
         evidence=["cv1"],
     )
     opening, student, request = GOOD.paragraphs
-    email = GOOD.model_copy(update={"paragraphs": [opening, [sentence, student[1]], request]})
+    email = GOOD.model_copy(
+        update={"paragraphs": [opening, [student[0], sentence, student[2]], request]}
+    )
     auditor = ClaudeAuditor(Llm(anthropic.Anthropic(), Budget(limit=0.50)))
     brief = BRIEF.model_copy(update={"match": match})
     problems = auditor.audit(email, brief, f"Alex Doe. {result} {limit}").problems
     assert any(problem.startswith(f'"{sentence.text}"') for problem in problems)
+
+
+@pytest.mark.live
+@pytest.mark.skipif(not os.environ.get("ANTHROPIC_API_KEY"), reason="needs ANTHROPIC_API_KEY")
+def test_the_real_model_stops_a_forced_link():
+    """From real runs: the user could not follow sentences like this one in their own emails."""
+    import anthropic
+
+    forced = Sentence(
+        text="Sorting pump readings also means knowing which signals separate one class from "
+        "another, like the gains on your gearbox.",
+        evidence=["cv1", "c1"],
+    )
+    opening, student, request = GOOD.paragraphs
+    email = GOOD.model_copy(update={"paragraphs": [opening, [*student, forced], request]})
+    auditor = ClaudeAuditor(Llm(anthropic.Anthropic(), Budget(limit=0.50)))
+    assert auditor.audit(email, BRIEF, demo.CV).problems != []

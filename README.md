@@ -63,11 +63,11 @@ Dear Northwind Turbines team,
 I found Northwind Turbines while looking for companies that work on wind turbine faults. You flag
 unusual gearbox temperatures before a turbine fails.
 
-I'm a final-year Computer Engineering student, and I built an anomaly detector for pump sensor data
-in Python. Both come down to finding readings that do not look normal, and I would like to learn how
-such alarms are tuned on real machines.
+I'm a final-year Computer Engineering student, looking for an internship from July 2027. I built a
+program that finds odd readings in pump data. Turbines are new to me, and I'd like to learn how you
+decide when to raise an alarm.
 
-Would you have 15 minutes for a call about gearbox alarms and an Erasmus+ internship from July 2027?
+Would you be open to a 15-minute call about an Erasmus+ internship?
 
 Best regards,
 Alex Doe
@@ -152,13 +152,14 @@ The email has three short paragraphs: how you found them and what they do, who y
 write, and one request for a 15-minute call. Only you know how you found them, so `--found` is
 required.
 
-Code checks what can be counted or compared: at most 6 sentences and 300 words, no placeholders or
-stock phrases, every number and month present in the evidence, and a recipient address that is
-published in a source. "I read your article" is refused unless you pass `--confirm "I read ..."`.
+Code checks what can be counted or compared: at most 10 sentences of up to 22 words each, no forced
+comparisons ("both come down to"), no placeholders or stock phrases, every number and month present
+in the evidence, and a recipient address that is published in a source. "I read your article" is
+refused unless you pass `--confirm "I read ..."`.
 
-The auditor judges the rest, such as whether a sentence says more than its evidence. An unsupported
-statement or a broken rule stops the email. Notes on style are shown to you. A rejected draft goes
-back to the writer at most twice.
+The auditor judges the rest, whether a sentence says more than its evidence, and whether it is clear
+at first reading. An unsupported statement, an unclear sentence or a broken rule stops the email.
+Notes on style are shown to you. A rejected draft goes back to the writer at most twice.
 
 Every email is saved as a text file in `~/Documents/outreach-mails` (`OUTREACH_MAILS` changes the
 folder). An existing file is never overwritten, so your edits are safe. `outreach show` prints the last

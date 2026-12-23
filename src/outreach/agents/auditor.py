@@ -24,7 +24,7 @@ what would embarrass the student if the reader checked it.
 Give each problem a kind:
 - untrue: the email says something the evidence does not support. This stops the email.
 - rule: the email breaks one of the student's rules below. This stops the email.
-- style: anything else worth improving, such as repetition, filler or an unclear phrase. The \
+- style: anything else worth improving, such as repetition or filler. The \
 student sees it as a note and decides.
 Choose untrue or rule only if you would tell the student not to send the email because of it.
 
@@ -46,8 +46,12 @@ These are the student's rules for the email as a whole:
 - It opens with how the student found the organisation and names concrete work of theirs, not a \
 general interest in them.
 - It then says who the student is and why they are writing, and ends with the request.
-- It explains how their problem relates to the student's experience. This is met if some sentence \
-names what the two have in common, even briefly. It is broken only if the reader has to guess.
+- The reader sees why this student writes to them: what the student did and what they want to \
+learn there. A simple link is enough, and it needs no explanation of how the two are alike. A \
+forced comparison between two things that are not really alike breaks this rule.
+- Every sentence is clear at first reading to someone outside the field, and the student could say \
+it out loud. A sentence breaks this rule if a reader has to read it twice, or if it needs \
+knowledge of the CV. Quote the words that are unclear.
 - It uses at most two experiences. It does not list the CV.
 - It asks for one small thing: a 15-minute call about an Erasmus+ internship.
 - The subject is concrete and shows that this is about an internship.

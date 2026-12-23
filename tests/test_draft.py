@@ -46,6 +46,9 @@ def test_a_good_draft_has_no_problems():
         ("See https://evil.example/apply for my work.", ["cv1"], "the address"),
         ("See evil.example for my work.", ["cv1"], "the address"),
         ("Write to me at evil@evil.example today.", ["cv1"], "the address"),
+        ("Both come down to finding faults.", ["cv1"], "comparison"),
+        ("So, like you, I look for faults.", ["cv1"], "comparison"),
+        ("You monitor " + "very " * 20 + "turbines.", ["c1"], "23 words"),
         ("You monitor turbines — early.", ["c1"], "long dash"),
         ("Do you monitor turbines?", ["c1"], "only question"),
         ("I read your article on gearboxes.", ["c1"], "not confirmed"),
@@ -79,7 +82,8 @@ def test_talking_about_ones_own_findings_is_not_mistaken_for_reading_theirs():
 @pytest.mark.parametrize(("words", "allowed"), [(MAX_WORDS, True), (MAX_WORDS + 1, False)])
 def test_the_word_limit(words, allowed):
     extra = "turbine " * (words - len(GOOD.body.split()))
-    assert (problems(paragraphs=with_sentence(extra, "c1")) == []) is allowed
+    found = problems(paragraphs=with_sentence(extra, "c1"))
+    assert any(f"The limit is {MAX_WORDS}" in problem for problem in found) is not allowed
 
 
 @pytest.mark.parametrize(

@@ -36,6 +36,10 @@ skill it needs, so they could start on a small part of it and learn the rest
 - same_topic: nothing more than a shared field, a shared programming language or tool, a course \
 title, or the fact that both use machine learning
 
+Do not stretch a link. Two things are not similar because one abstract sentence fits both, such as \
+"both sort things into classes" or "both need reliable data". Say the link the way the student \
+would say it out loud: what they did, and what they would learn.
+
 Look at what each experience shows, not only at its subject: a project in one field can prove a \
 skill that another field needs. If you cannot say what the \
 student would do in the first weeks, it is same_topic. Some organisations have no real link to a \
