@@ -98,7 +98,9 @@ class RecordClaim(Strict):
 class Finish(Strict):
     """End the research."""
 
-    organisation: str = Field(description="The organisation's name as its site writes it.")
+    organisation: str = Field(
+        description="The short name people use, as the site writes it, without GmbH, Ltd or .com."
+    )
 
 
 TOOLS = {
@@ -137,7 +139,16 @@ class ClaudeResearcher:
 
     def research(self, url: str) -> Research:
         session = _Session(url, self._allow, self._fetcher, self._pasted, self._papers)
-        messages: list = [{"role": "user", "content": f"Research the organisation at {url}"}]
+        # Before the first model call: a site that cannot be opened costs nothing.
+        try:
+            start = session.read_page(ReadPage(url=url))
+        except ToolError as error:
+            raise ResearchFailed(
+                f"{error}\nOpen the page yourself, save its text to a file and run:\n"
+                f"  outreach read {url} --text-file FILE\nThen run the research again."
+            ) from error
+        task = f"Research the organisation at {url}. This is its start page, already read:\n{start}"
+        messages: list = [{"role": "user", "content": task}]
         for _ in range(MAX_TURNS):
             try:
                 response = self._llm.call(SYSTEM, messages, TOOL_DEFINITIONS, reserve=RESERVE)
@@ -181,6 +192,8 @@ class _Session:
         self.pasted = pasted
         self.papers = papers
         self.known_urls = {self.start}
+        self.answers: dict[str, str] = {}  # pages that were opened before
+        self.unreadable: dict[str, str] = {}
         self.pages = 0
         self.sources: dict[str, Source] = {}
         self.claims: list[Claim] = []
@@ -206,6 +219,10 @@ class _Session:
             self._refuse(f"Did not open {url}: it is on another site. Use --allow to permit it.")
         if url not in self.known_urls:
             raise ToolError("Open only the start page or a link from a page you have read.")
+        if url in self.answers:
+            return self.answers[url]
+        if url in self.unreadable:
+            raise ToolError(f"{self.unreadable[url]}. Trying again will not help.")
         if self.pages >= MAX_PAGES:
             raise ToolError(
                 f"The limit of {MAX_PAGES} pages is reached. Finish with what you have."
@@ -214,11 +231,13 @@ class _Session:
         try:
             source = self.pasted(url) or self.fetcher.read(url, allowed=self._on_site)
         except Unreadable as error:
+            self.unreadable[url] = str(error)
             self._refuse(str(error))
         self.sources[source.id] = source
         links = source.links[:MAX_LINKS]
         self.known_urls.update(links)
-        return _as_data(source, links=links)
+        self.answers[url] = _as_data(source, links=links)
+        return self.answers[url]
 
     def search_papers(self, arguments: SearchPapers) -> str:
         found = self.papers(arguments.query, limit=3)
@@ -256,6 +275,7 @@ class _Session:
             sources=[source for source in self.sources.values() if source.id in used],
             claims=self.claims,
             notes=notes,
+            url=self.start,
         )
 
     def _on_site(self, url: str) -> bool:

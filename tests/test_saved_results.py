@@ -77,8 +77,23 @@ def test_the_same_page_is_recognised(url, capsys):
 
 
 def test_another_page_is_not_the_same_organisation():
+    save_research(RESEARCH.model_copy(update={"url": demo.URL}))
     with pytest.raises(Paid):
         cli.main(["research", f"{demo.URL}/another-group"])
+
+
+def test_an_older_file_is_found_by_its_site():
+    # Its start page was not quoted, so only another page of the site is in the file.
+    page = RESEARCH.sources[0].model_copy(update={"url": f"{demo.URL}/products"})
+    save_research(RESEARCH.model_copy(update={"sources": [page]}))
+    assert cli.main(["research", demo.URL]) == 0
+
+
+def test_the_start_of_a_name_is_enough_if_it_is_clear(capsys):
+    assert cli.main(["match", "northwind"]) == 0
+    save_research(RESEARCH.model_copy(update={"organisation": "Northwind Solar"}))
+    assert cli.main(["match", "northwind"]) == 1
+    assert "Northwind Solar" in capsys.readouterr().err
 
 
 def test_new_research_drops_the_old_match():
@@ -88,5 +103,5 @@ def test_new_research_drops_the_old_match():
 
 @pytest.mark.parametrize("command", [["match"], ["show"], ["write", "--found", "x"]])
 def test_an_unknown_name_shows_the_saved_ones(command, capsys):
-    assert cli.main([command[0], "Northwind", *command[1:]]) == 1
+    assert cli.main([command[0], "North", *command[1:]]) == 1
     assert NAME in capsys.readouterr().err

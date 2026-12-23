@@ -56,6 +56,25 @@ def test_an_unreadable_page_is_reported_to_the_model_and_to_the_user():
     assert client.last_results() == [(True, f"Could not read {team}: HTTP 404")]
 
 
+def test_a_start_page_that_cannot_be_read_costs_nothing():
+    agent, client, _ = setup([], pages={HOME + "other": make_source(HOME, TEXT)})
+    with pytest.raises(ResearchFailed, match="--text-file"):
+        agent.research(HOME)
+    assert client.requests == []
+
+
+def test_no_page_is_opened_twice():
+    team = HOME + "team"
+    pages = {HOME: make_source(HOME, TEXT, links=[team])}
+    read_team = ("read_page", {"url": team})
+    agent, client, fetcher = setup(
+        [turn(READ_HOME, read_team), turn(read_team), turn(CLAIM, FINISH)], pages
+    )
+    agent.research(HOME)
+    assert fetcher.opened == [HOME, team]
+    assert "will not help" in client.last_results()[0][1]
+
+
 def test_a_malformed_address_does_not_stop_the_run():
     bad = ("read_page", {"url": "http://[bad"})
     agent, client, _ = setup([turn(bad), turn(READ_HOME), turn(CLAIM, FINISH)])
@@ -89,10 +108,13 @@ def test_a_found_paper_can_be_quoted():
 
 @pytest.mark.parametrize("reason", ["max_tokens", "refusal"])
 def test_tool_calls_of_an_interrupted_reply_are_not_run(reason):
-    agent, _, fetcher = setup([turn(READ_HOME, stop_reason=reason)])
+    team = HOME + "team"
+    pages = {url: make_source(url, TEXT, links=[team]) for url in (HOME, team)}
+    read_team = ("read_page", {"url": team})
+    agent, _, fetcher = setup([turn(read_team, stop_reason=reason)], pages)
     with pytest.raises(ResearchFailed, match=reason):
         agent.research(HOME)
-    assert fetcher.opened == []
+    assert fetcher.opened == [HOME]
 
 
 def test_a_model_that_never_finishes_is_stopped():

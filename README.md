@@ -98,7 +98,7 @@ outreach profile --name "Alex Doe" \
   --about "I'm a final-year student, looking for an internship from July 2027. My CV is attached."
 ```
 
-For each organisation:
+For each organisation (the start of the name is enough, if only one saved name begins with it):
 
 ```bash
 outreach research https://example.com
@@ -127,6 +127,9 @@ CAPTCHA. If it cannot read a page it says so, and you can paste the text yoursel
 ```bash
 outreach read https://example.com/team --text-file team.txt
 ```
+
+If the start page itself cannot be read, the research stops before the first model call and costs
+nothing.
 
 It opens only the organisation's own site, or a site you add with `--allow`. Papers come from arXiv
 and OpenAlex, and from Semantic Scholar if you add `SEMANTIC_SCHOLAR_API_KEY`.

@@ -21,6 +21,7 @@ from outreach.pipeline import Revision, run, write_email
 from outreach.store import (
     export_mail,
     find_research,
+    full_name,
     load_cv,
     load_draft,
     load_examples,
@@ -70,7 +71,7 @@ def main(argv: list[str] | None = None) -> int:
     cv.set_defaults(handler=_cv)
 
     match = commands.add_parser("match", help="link saved research to your CV (uses the API)")
-    match.add_argument("organisation", help="the name that 'outreach research' printed")
+    match.add_argument("organisation", help="the name, or how it starts")
     _add_again(match)
     match.set_defaults(handler=_match)
 
@@ -123,6 +124,8 @@ def main(argv: list[str] | None = None) -> int:
     remind.set_defaults(handler=_remind)
 
     args = parser.parse_args(argv)
+    if hasattr(args, "organisation"):
+        args.organisation = full_name(args.organisation)
     return args.handler(args)
 
 

@@ -172,3 +172,17 @@ def test_a_draft_that_was_paid_for_survives_a_later_failure(home, tmp_path, monk
     assert "stopped early" in capsys.readouterr().err
     cli.main(["show", "Northwind Turbines"])
     assert "Innovative internship" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    ("organisation", "url", "short"),
+    [
+        ("Example Energy-as-a-Service GmbH", "https://example.com/", "Example"),
+        ("example.com", "https://www.example.com/", "Example"),
+        ("Example Energy", "https://exampleenergy.com/en", "Example Energy"),
+        ("Another Name", "https://example.com/", "Another Name"),
+    ],
+)
+def test_the_greeting_uses_the_everyday_name(organisation, url, short):
+    research = RESEARCH.model_copy(update={"organisation": organisation, "url": url})
+    assert research.short_name == short

@@ -5,8 +5,10 @@ Agents exchange these typed objects instead of free text, so code can check ever
 
 from __future__ import annotations
 
+import re
 from datetime import datetime
 from typing import Literal
+from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -52,6 +54,20 @@ class Research(Strict):
     sources: list[Source]
     claims: list[Claim]
     notes: list[str] = []  # what could not be read, for the user
+    url: str = ""  # where the research started, empty in files from older versions
+
+    @property
+    def short_name(self) -> str:
+        """ "Frequenz" for "Frequenz Energy GmbH", if the web address is frequenz.com."""
+        host = urlsplit(self.url or self.sources[0].url).hostname or ""
+        label = host.removeprefix("www.").rsplit(".", 1)[0]
+        if self.organisation.lower() == host.removeprefix("www."):
+            return label.capitalize()
+        words = self.organisation.split()
+        for count in range(1, len(words)):
+            if re.sub(r"\W", "", "".join(words[:count])).lower() == re.sub(r"\W", "", label):
+                return " ".join(words[:count])
+        return self.organisation
 
     @model_validator(mode="after")
     def every_claim_is_quoted_from_its_source(self) -> Research:

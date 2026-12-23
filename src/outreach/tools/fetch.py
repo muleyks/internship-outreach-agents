@@ -20,7 +20,7 @@ from protego import Protego
 from outreach.models import Source
 
 USER_AGENT = "internship-outreach-agents/0.1"
-MAX_BYTES = 2_000_000
+MAX_BYTES = 10_000_000  # some site builders put images into the page itself
 MAX_REDIRECTS = 5
 MIN_DELAY = 1.0
 MAX_DELAY = 30.0

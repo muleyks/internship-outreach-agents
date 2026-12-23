@@ -105,7 +105,7 @@ class ClaudeWriter:
     def write(self, brief: Brief, revision: Revision | None) -> Email:
         match = brief.match
         data = {
-            "organisation": brief.research.organisation,
+            "organisation": brief.research.short_name,
             "claim_id": match.claim_id,
             "evidence": brief.evidence,
             "claims": {claim.id: claim.text for claim in brief.research.claims},
@@ -123,7 +123,7 @@ class ClaudeWriter:
         # Greet a person only if a source names them.
         quoted_words = {word for claim in brief.research.claims for word in claim.quote.split()}
         known = draft.recipient in quoted_words
-        recipient = draft.recipient if known else f"{brief.research.organisation} team"
+        recipient = draft.recipient if known else f"{brief.research.short_name} team"
         return Email(
             to=draft.to,
             subject=draft.subject.strip(),

@@ -50,11 +50,27 @@ def load_research(organisation: str) -> Research | None:
 
 
 def find_research(url: str) -> Research | None:
-    """The saved research that read this page, if any."""
+    """The saved research that started at this page, if any."""
+    wanted = _page(url)
     for research in _all_research():
-        if _page(url) in {_page(source.url) for source in research.sources}:
+        if research.url and _page(research.url) == wanted:
+            return research
+        # Older files did not save where they started, so any page of the same site counts.
+        if not research.url and wanted[0] in {_page(s.url)[0] for s in research.sources}:
             return research
     return None
+
+
+def full_name(name: str) -> str:
+    """The saved name that starts with these words, if there is exactly one."""
+    wanted, names = _file_name(name), saved_names()
+    for match in (
+        [saved for saved in names if _file_name(saved) == wanted],
+        [saved for saved in names if _file_name(saved).startswith(f"{wanted}-")],
+    ):
+        if len(match) == 1:
+            return match[0]
+    return name
 
 
 def saved_names() -> list[str]:
