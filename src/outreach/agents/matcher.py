@@ -46,6 +46,9 @@ The student reads your reasons, so address them as "you".
 Describe the student's experience exactly as strongly as the CV does. Work in progress is not a \
 result.
 
+If the CV itself limits a result you choose, for example because part of a gain came from a flaw in \
+the data, the limit has to be the other fact. The email may not give the result without it.
+
 Give the id of a claim as blocked_by in two cases. First, it states a rule that this student \
 clearly does not meet, such as already living in a country. Second, it says that internship \
 applications are accepted only through a form, a portal or a job posting: this student writes to \

@@ -44,6 +44,8 @@ would work on, so it does not sound like routine manual work, and present it as 
 not as the only task they would take. Do not promise to solve the organisation's problems, and do \
 not hint that something of theirs is broken.
 - Exactly as strong as the evidence. Do not add results, tools or reasons that are not in it.
+- Open about limits. If the evidence limits a result, say so in the same place. If a problem says \
+that a limit is missing and the evidence does not contain it, leave the result out.
 - Understandable to someone who has never seen the CV. Explain a project by what it did, not by \
 its title, and leave out abbreviations and jargon the reader would not know.
 - No flattery, no stock phrases, no long dashes, no placeholders.

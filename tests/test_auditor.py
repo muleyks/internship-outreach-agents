@@ -13,7 +13,7 @@ from fakes import FakeClient, reply
 from outreach import demo
 from outreach.agents.auditor import ClaudeAuditor
 from outreach.llm import Budget, Llm, NoAnswer
-from outreach.models import Brief, Sentence
+from outreach.models import Brief, CvFact, Sentence
 from outreach.pipeline import write_email
 
 RESEARCH = demo.DemoResearcher().research(demo.URL)
@@ -126,3 +126,26 @@ def test_the_real_model_lets_a_fair_email_pass():
 
     auditor = ClaudeAuditor(Llm(anthropic.Anthropic(), Budget(limit=0.50)))
     assert auditor.audit(GOOD, BRIEF, demo.CV).problems == []
+
+
+@pytest.mark.live
+@pytest.mark.skipif(not os.environ.get("ANTHROPIC_API_KEY"), reason="needs ANTHROPIC_API_KEY")
+def test_the_real_model_stops_a_result_whose_limit_is_only_in_the_cv():
+    """From a real run: the auditor noticed the missing limit but called it a matter of style."""
+    import anthropic
+
+    result = "Built an anomaly detector for pump sensor data that found 90% of the faults."
+    limit = "Most of that score came from duplicate rows shared by the training and test data."
+    match = MATCH.model_copy(
+        update={"cv_facts": [CvFact(id="cv1", text="Found 90% of the faults.", quote=result)]}
+    )
+    sentence = Sentence(
+        text="I built an anomaly detector for pump sensor data that found 90% of the faults.",
+        evidence=["cv1"],
+    )
+    opening, student, request = GOOD.paragraphs
+    email = GOOD.model_copy(update={"paragraphs": [opening, [sentence, student[1]], request]})
+    auditor = ClaudeAuditor(Llm(anthropic.Anthropic(), Budget(limit=0.50)))
+    brief = BRIEF.model_copy(update={"match": match})
+    problems = auditor.audit(email, brief, f"Alex Doe. {result} {limit}").problems
+    assert any(problem.startswith(f'"{sentence.text}"') for problem in problems)

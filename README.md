@@ -100,7 +100,8 @@ goes back to the writer up to two times.
 evidence, and whether the link is explained. It never sees why the other
 agents made their choices. It can be wrong, so read the email before you use it.
 
-The auditor sorts what it finds. An unsupported statement or a broken rule stops the email. Notes on
+The auditor sorts what it finds. An unsupported statement, a result
+without the limit your CV puts on it, or a broken rule stops the email. Notes on
 style do not: you see them below the draft and decide. A draft that never passes is still shown,
 clearly marked, and `outreach show "Example Energy"` shows the last draft again for free.
 
