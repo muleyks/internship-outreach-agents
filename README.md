@@ -148,7 +148,7 @@ writes only to people.
 
 ### Write
 
-The email has three short paragraphs: how you found them and what they do, who you are and why you
+The email has three short parts: how you found them and what they do, who you are and why you
 write, and one request for a 15-minute call. Only you know how you found them, so `--found` is
 required.
 
