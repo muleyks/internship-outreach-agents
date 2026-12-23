@@ -14,6 +14,12 @@ MIN_QUOTE = 20
 # A word with a digit in it, such as 0.29%, N163 or 2024.
 _NUMBER = re.compile(r"\w*\d(?:[\w.,]*\w)?")
 
+# No sentence ends like this, for example "the ablation showed the".
+_CUT_END = re.compile(
+    r"(?:[,;:(]|\b(?:a|an|the|and|or|of|to|in|on|at|by|for|from|with|that|which|its|their))$",
+    re.IGNORECASE,
+)
+
 _TYPOGRAPHY = str.maketrans({"’": "'", "‘": "'", "“": '"', "”": '"', "–": "-", "—": "-"})
 
 
@@ -38,7 +44,7 @@ def support_problem(statement: str, quote: str) -> str | None:
     Code can catch cut-off quotes and changed numbers or model names. Judging the meaning is the
     auditor's job.
     """
-    if re.match(r"[,;:.)]", quote.strip()) or re.search(r"[,;:(]$", quote.strip()):
+    if re.match(r"[,;:.)]", quote.strip()) or _CUT_END.search(quote.strip()):
         return "the quote is cut off in the middle of a sentence"
     if missing := missing_numbers(statement, quote):
         return f"the quote does not contain {', '.join(missing)}"

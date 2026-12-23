@@ -6,10 +6,19 @@ from fakes import FakeClient, reply
 from outreach import cli, demo
 from outreach.agents.writer import ClaudeWriter
 from outreach.llm import Budget, Llm
-from outreach.models import Brief, Claim
+from outreach.models import Brief, Claim, SavedDraft
 from outreach.paths import private_dir
 from outreach.pipeline import write_email
-from outreach.store import load_examples, load_match, load_profile, save_match
+from outreach.store import (
+    load_examples,
+    load_match,
+    load_profile,
+    save_cv,
+    save_draft,
+    save_match,
+    save_profile,
+    save_research,
+)
 
 RESEARCH = demo.DemoResearcher().research(demo.URL)
 MATCH = demo.DemoMatcher().match(RESEARCH, demo.CV)
@@ -97,3 +106,36 @@ def test_profile_and_match_are_saved(home):
 def test_a_profile_from_an_older_version_has_to_be_saved_again(home):
     (home / "profile.json").write_text('{"name": "Alex Doe", "intro": "Hi", "subject": "Hi"}')
     assert load_profile() is None
+
+
+def test_a_rejected_draft_is_shown_with_a_clear_mark(home, capsys):
+    draft = SavedDraft(
+        email=GOOD,
+        passed=False,
+        problems=["Too strong."],
+        warnings=["A bit long."],
+        evidence=BRIEF.evidence,
+    )
+    save_draft("Northwind Turbines", draft)
+    assert cli.main(["show", "northwind turbines"]) == 1
+    shown = capsys.readouterr().out
+    assert shown.startswith("DID NOT PASS THE CHECKS")
+    for text in ("Too strong.", "A bit long.", GOOD.sentences[0].text):
+        assert text in shown
+
+
+def test_a_draft_that_was_paid_for_survives_a_later_failure(home, tmp_path, monkeypatch, capsys):
+    cv = tmp_path / "cv.txt"
+    cv.write_text(demo.CV)
+    save_cv(cv)
+    save_research(RESEARCH)
+    save_match("Northwind Turbines", MATCH)
+    save_profile(demo.PROFILE_DATA)
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "made-up")
+    # The first draft is rejected by the checks in code, then the model stops early.
+    client = FakeClient([reply(BAD), reply(DRAFT, stop_reason="max_tokens")])
+    monkeypatch.setattr(cli.anthropic, "Anthropic", lambda: client)
+    assert cli.main(["write", "Northwind Turbines"]) == 1
+    assert "stopped early" in capsys.readouterr().err
+    cli.main(["show", "Northwind Turbines"])
+    assert "Innovative internship" in capsys.readouterr().out

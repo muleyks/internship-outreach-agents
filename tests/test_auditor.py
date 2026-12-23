@@ -22,15 +22,19 @@ BRIEF = Brief(research=RESEARCH, match=MATCH, profile=demo.PROFILE_DATA)
 GOOD = demo.DemoWriter().write(BRIEF, None)
 
 
-def verdict(*problems, email_problems=()):
+def verdict(*sentence_problems, email_problems=()):
+    """An audit. Each problem is (kind, text). Sentences that are not mentioned are fine."""
     checks = [
-        {"number": number, "comparison": "Compared.", "problem": problem}
-        for number, problem in enumerate(problems, 1)
+        {"number": number, "comparison": "Compared.", "problem": None}
+        for number in range(1, len(GOOD.sentences) + 1)
     ]
-    return reply({"sentences": checks, "email_problems": list(email_problems)})
+    for check, (kind, text) in zip(checks, sentence_problems, strict=False):
+        check["problem"] = {"kind": kind, "text": text}
+    whole = [{"kind": kind, "text": text} for kind, text in email_problems]
+    return reply({"sentences": checks, "email_problems": whole})
 
 
-CLEAN = verdict(None, None, None)
+CLEAN = verdict()
 
 
 def test_a_clean_audit_passes():
@@ -46,26 +50,42 @@ def test_problems_reach_the_writer_and_the_next_draft_is_audited_again():
             self.revisions.append(revision)
             return super().write(brief, revision)
 
-    client = FakeClient([verdict(None, "Too strong.", None, email_problems=["Filler."]), CLEAN])
+    client = FakeClient(
+        [verdict(("untrue", "Too strong."), email_problems=[("rule", "No link.")]), CLEAN]
+    )
     writer = SpyWriter()
     result = write_email(BRIEF, demo.CV, writer, ClaudeAuditor(Llm(client, Budget())))
     assert result.email == GOOD
     assert writer.revisions[1].problems == [
-        f'"{GOOD.sentences[1].text}": Too strong.',
-        "Filler.",
+        f'"{GOOD.sentences[0].text}": Too strong.',
+        "No link.",
     ]
 
 
-def test_an_email_the_auditor_keeps_rejecting_is_not_returned():
-    client = FakeClient([verdict("Untrue.", None, None)] * 3)
+def test_a_note_on_style_is_shown_but_does_not_stop_the_email():
+    client = FakeClient([verdict(("style", "Repeats itself."))])
+    auditor = ClaudeAuditor(Llm(client, Budget()))
+    result = write_email(BRIEF, demo.CV, demo.DemoWriter(), auditor)
+    assert result.email == GOOD
+    assert "Repeats itself." in result.warnings[0]
+
+
+def test_an_email_the_auditor_keeps_rejecting_is_kept_apart_from_a_passed_one():
+    client = FakeClient([verdict(("untrue", "Untrue."))] * 3)
     auditor = ClaudeAuditor(Llm(client, Budget()))
     result = write_email(BRIEF, demo.CV, demo.DemoWriter(), auditor)
     assert result.email is None
-    assert "Untrue." in result.problems[0]
+    assert result.rejected.email == GOOD
+    assert "Untrue." in result.rejected.problems[0]
 
 
 def test_an_audit_that_skips_a_sentence_does_not_count():
-    incomplete = verdict(None, None)
+    incomplete = reply(
+        {
+            "sentences": [{"number": 1, "comparison": "Compared.", "problem": None}],
+            "email_problems": [],
+        }
+    )
     auditor = ClaudeAuditor(Llm(FakeClient([incomplete, CLEAN]), Budget()))
     assert auditor.audit(GOOD, BRIEF, demo.CV).passed
     auditor = ClaudeAuditor(Llm(FakeClient([incomplete, incomplete]), Budget()))
@@ -97,3 +117,12 @@ def test_the_real_model_finds_an_exaggeration_that_code_cannot_see():
     auditor = ClaudeAuditor(Llm(anthropic.Anthropic(), Budget(limit=0.50)))
     problems = auditor.audit(email, BRIEF, demo.CV).problems
     assert any(problem.startswith(f'"{exaggerated.text}"') for problem in problems)
+
+
+@pytest.mark.live
+@pytest.mark.skipif(not os.environ.get("ANTHROPIC_API_KEY"), reason="needs ANTHROPIC_API_KEY")
+def test_the_real_model_lets_a_fair_email_pass():
+    import anthropic
+
+    auditor = ClaudeAuditor(Llm(anthropic.Anthropic(), Budget(limit=0.50)))
+    assert auditor.audit(GOOD, BRIEF, demo.CV).problems == []

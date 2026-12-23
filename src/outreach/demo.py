@@ -80,7 +80,10 @@ class DemoWriter:
                         "detector for pump sensor data in Python.",
                         "profile",
                         "cv1",
-                    )
+                    ),
+                    sentence(
+                        "Both come down to finding readings that do not look normal.", "c1", "cv1"
+                    ),
                 ],
                 [
                     sentence(

@@ -97,8 +97,12 @@ goes back to the writer up to two times.
 - "I read your article" is refused unless you pass `--confirm "I read your article on ..."`
 
 **The auditor**, a separate model call, judges the rest: whether each sentence says more than its
-evidence, whether the link is explained, and whether anything is filler. It never sees why the other
+evidence, and whether the link is explained. It never sees why the other
 agents made their choices. It can be wrong, so read the email before you use it.
+
+The auditor sorts what it finds. An unsupported statement or a broken rule stops the email. Notes on
+style do not: you see them below the draft and decide. A draft that never passes is still shown,
+clearly marked, and `outreach show "Example Energy"` shows the last draft again for free.
 
 The tool writes only to people. It does not search for postings or fill in forms, and it stops if an
 organisation accepts applications only that way.

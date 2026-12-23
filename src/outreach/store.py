@@ -9,7 +9,7 @@ from pydantic import ValidationError
 from pypdf import PdfReader
 
 from outreach.guards.private_data import EMAIL, PHONE
-from outreach.models import Match, Profile, Research, Source
+from outreach.models import Match, Profile, Research, SavedDraft, Source
 from outreach.paths import private_dir
 from outreach.tools.fetch import source_id
 
@@ -104,3 +104,18 @@ def load_examples(organisation: str) -> list[str]:
     return [
         file.read_text(encoding="utf-8") for file in files if file.stem != _file_name(organisation)
     ]
+
+
+def save_draft(organisation: str, draft: SavedDraft) -> Path:
+    folder = private_dir() / "drafts"
+    folder.mkdir(exist_ok=True)
+    path = folder / f"{_file_name(organisation)}.json"
+    path.write_text(draft.model_dump_json(indent=2), encoding="utf-8")
+    return path
+
+
+def load_draft(organisation: str) -> SavedDraft | None:
+    path = private_dir() / "drafts" / f"{_file_name(organisation)}.json"
+    if not path.exists():
+        return None
+    return SavedDraft.model_validate_json(path.read_text(encoding="utf-8"))

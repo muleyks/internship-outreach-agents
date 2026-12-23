@@ -23,10 +23,13 @@ about an Erasmus+ internship. The reader is busy, probably an engineer or a foun
 What the email contains, in this order:
 1. Their work. Open with one concrete thing the organisation does, from the claim called claim_id. \
 Never open with the student or with a general interest in the organisation.
-2. The link. Explain how their problem relates to what the student has done, and what the student \
-would like to learn there.
+2. The link. Name in one plain sentence what their problem and the student's experience have in \
+common. "I worked on a related problem" explains nothing. "Both come down to telling a real fault \
+from a bad sensor" does. Then say what the student would like to learn there.
 3. The student. Who they are, from profile, and at most two experiences that matter for this work, \
 from the CV facts. Do not list the CV.
+Parts 2 and 3 can share a paragraph. Tell each experience once, with what came out of it, at the \
+point where the link needs it.
 4. The request. One sentence, and the only question: a 15-minute call about an Erasmus+ internship.
 
 300 words is the upper limit, not a target. Stop when there is nothing concrete left to say. Most \
@@ -97,7 +100,7 @@ class ClaudeWriter:
         }
         if revision:
             data["rejected_draft"] = revision.email.model_dump()
-            data["problems"] = revision.problems
+            data["problems"] = [*revision.problems, *revision.warnings]
         message = {"role": "user", "content": json.dumps(data, ensure_ascii=False)}
         draft = self._llm.ask(SYSTEM, [message], Draft, reserve=RESERVE)
 

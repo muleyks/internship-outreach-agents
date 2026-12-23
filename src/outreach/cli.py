@@ -14,17 +14,19 @@ from outreach.agents.matcher import ClaudeMatcher
 from outreach.agents.researcher import ClaudeResearcher, ResearchFailed
 from outreach.agents.writer import ClaudeWriter
 from outreach.llm import Budget, BudgetExceeded, Llm, NoAnswer
-from outreach.models import Brief, Profile
+from outreach.models import Brief, Email, Profile, SavedDraft
 from outreach.paths import private_dir
-from outreach.pipeline import run, write_email
+from outreach.pipeline import Revision, run, write_email
 from outreach.store import (
     load_cv,
+    load_draft,
     load_examples,
     load_match,
     load_pasted,
     load_profile,
     load_research,
     save_cv,
+    save_draft,
     save_match,
     save_profile,
     save_research,
@@ -82,6 +84,10 @@ def main(argv: list[str] | None = None) -> int:
     )
     write.set_defaults(handler=_write)
 
+    show = commands.add_parser("show", help="show the last draft again, free of charge")
+    show.add_argument("organisation")
+    show.set_defaults(handler=_show)
+
     args = parser.parse_args(argv)
     return args.handler(args)
 
@@ -91,7 +97,7 @@ def _demo(args: argparse.Namespace) -> int:
     if result.email:
         print(result.email.render())
         return 0
-    print("No email:", result.match.reason, *result.problems, sep="\n")
+    print("No email:", result.match.reason)
     return 1
 
 
@@ -227,22 +233,49 @@ def _write(args: argparse.Namespace) -> int:
     budget = Budget()
     llm = Llm(anthropic.Anthropic(), budget)
     writer = ClaudeWriter(llm, load_examples(research.organisation))
+
+    def save(email: Email, problems: list[str], warnings: list[str]) -> None:
+        draft = SavedDraft(
+            email=email,
+            passed=not problems,
+            problems=problems,
+            warnings=warnings,
+            evidence=brief.evidence,
+        )
+        save_draft(research.organisation, draft)
+
+    def on_reject(revision: Revision) -> None:
+        # Saved at once, so a draft that was paid for is not lost if a later step fails.
+        save(revision.email, revision.problems, revision.warnings)
+        print("Draft sent back:", *revision.problems, sep="\n  - ", file=sys.stderr)
+
     try:
-        result = write_email(brief, cv, writer, ClaudeAuditor(llm))
+        result = write_email(brief, cv, writer, ClaudeAuditor(llm), on_reject)
     except (NoAnswer, BudgetExceeded, anthropic.APIError, ValueError) as error:
         print(error, file=sys.stderr)
         return 1
     finally:
-        print(f"Cost: ${budget.spent:.3f}", file=sys.stderr)
-    if result.email is None:
-        print("No email passed the checks:", *result.problems, sep="\n- ")
+        print(f"Cost: ${budget.spent:.3f}\n", file=sys.stderr)
+    if result.email:
+        save(result.email, [], list(result.warnings))
+    return _show(args)
+
+
+def _show(args: argparse.Namespace) -> int:
+    draft = load_draft(args.organisation)
+    if draft is None:
+        print("No saved draft. Run: outreach write", file=sys.stderr)
         return 1
-    email = result.email
-    print(email.render())
-    print(f"\n---\n{len(email.body.split())} words. Evidence:")
-    for used in dict.fromkeys(name for s in email.sentences for name in s.evidence):
-        print(f'- {used}: "{brief.evidence[used]}"')
-    return 0
+    if not draft.passed:
+        print("DID NOT PASS THE CHECKS. Do not send it like this.", *draft.problems, sep="\n- ")
+        print()
+    print(draft.email.render())
+    print(f"\n---\n{len(draft.email.body.split())} words. Evidence:")
+    for used in dict.fromkeys(name for s in draft.email.sentences for name in s.evidence):
+        print(f'- {used}: "{draft.evidence.get(used, "missing")}"')
+    if draft.warnings:
+        print("\nNotes on style, for you to decide:", *draft.warnings, sep="\n- ")
+    return 0 if draft.passed else 1
 
 
 if __name__ == "__main__":

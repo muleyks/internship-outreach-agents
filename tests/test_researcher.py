@@ -168,7 +168,12 @@ def test_a_number_in_a_claim_must_be_in_its_quote(statement, missing):
 
 
 @pytest.mark.parametrize(
-    "quote", [", capable of predicting the temperature", "based on data such as:"]
+    "quote",
+    [
+        ", capable of predicting the temperature",
+        "based on data such as:",
+        "a controlled masking ablation showed the",
+    ],
 )
 def test_a_quote_cut_off_in_the_middle_is_refused(quote):
     assert "cut off" in support_problem("They predict temperature.", quote)

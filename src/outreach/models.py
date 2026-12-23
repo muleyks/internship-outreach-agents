@@ -141,10 +141,21 @@ class Email(Strict):
 
 
 class Review(Strict):
-    """The auditor's verdict. An empty list of problems means the email passed."""
+    """The auditor's verdict. Problems stop the email, warnings are only shown to the user."""
 
     problems: list[str] = []
+    warnings: list[str] = []
 
     @property
     def passed(self) -> bool:
         return not self.problems
+
+
+class SavedDraft(Strict):
+    """A draft with everything the user needs to judge it later, without paying again."""
+
+    email: Email
+    passed: bool
+    problems: list[str]
+    warnings: list[str]
+    evidence: dict[str, str]

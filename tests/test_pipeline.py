@@ -45,7 +45,7 @@ def test_a_draft_that_never_passes_is_not_returned():
     agents = replace(demo.demo_agents(), writer=writer, auditor=ScriptedAuditor(rejections=99))
     result = run(demo.URL, demo.CV, demo.PROFILE_DATA, agents)
     assert result.email is None
-    assert result.problems == ("no source",)
+    assert result.rejected.problems == ["no source"]
     assert len(writer.feedback) == 1 + MAX_REVISIONS
 
 

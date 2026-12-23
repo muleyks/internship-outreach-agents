@@ -6,6 +6,7 @@ each step sees: the researcher reads untrusted web pages, so it is never given t
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -22,6 +23,7 @@ class Revision:
 
     email: Email
     problems: list[str]
+    warnings: list[str]
 
 
 class Researcher(Protocol):
@@ -53,7 +55,8 @@ class Result:
     research: Research
     match: Match
     email: Email | None = None
-    problems: tuple[str, ...] = ()
+    warnings: tuple[str, ...] = ()
+    rejected: Revision | None = None  # kept apart from `email`, so it cannot be sent by accident
 
 
 def run(url: str, cv: str, profile: Profile, agents: Agents) -> Result:
@@ -64,7 +67,13 @@ def run(url: str, cv: str, profile: Profile, agents: Agents) -> Result:
     return write_email(brief, cv, agents.writer, agents.auditor)
 
 
-def write_email(brief: Brief, cv: str, writer: Writer, auditor: Auditor) -> Result:
+def write_email(
+    brief: Brief,
+    cv: str,
+    writer: Writer,
+    auditor: Auditor,
+    on_reject: Callable[[Revision], None] = lambda revision: None,
+) -> Result:
     research, match = brief.research, brief.match
     if match.decision == "skip":
         return Result(research, match)
@@ -74,14 +83,14 @@ def write_email(brief: Brief, cv: str, writer: Writer, auditor: Auditor) -> Resu
     for _ in range(1 + MAX_REVISIONS):
         email = writer.write(brief, revision)
         # The checks in code are free, so the auditor only sees drafts that passed them.
-        problems = draft_problems(email, brief)
-        problems = problems or auditor.audit(email, brief, cv).problems
-        if not problems:
-            return Result(research, match, email=email)
-        revision = Revision(email, problems)
-
-    # A rejected draft is not returned, so nobody can send it by accident.
-    return Result(research, match, problems=tuple(problems))
+        review = Review(problems=draft_problems(email, brief))
+        if review.passed:
+            review = auditor.audit(email, brief, cv)
+        if review.passed:
+            return Result(research, match, email=email, warnings=tuple(review.warnings))
+        revision = Revision(email, review.problems, review.warnings)
+        on_reject(revision)
+    return Result(research, match, rejected=revision)
 
 
 def _check_match(match: Match, research: Research, cv: str) -> None:
