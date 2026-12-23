@@ -24,6 +24,7 @@ SECRETS = {
     "GitHub token": re.compile(r"gh[pousr]_[A-Za-z0-9]{30,}|github_pat_\w{30,}"),
     "AWS key": re.compile(r"\bAKIA[0-9A-Z]{16}\b"),
     "Google API key": re.compile(r"\bAIza[\w-]{35}"),
+    "Gmail app password": re.compile(r"GMAIL_APP_PASSWORD\s*=\s*[\"']?[a-z]{4}"),
     "private key": re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"),
     "hard-coded secret": re.compile(
         r"""(?ix) \b[\w-]*(?:password|passwd|secret|api_?key|token)\b

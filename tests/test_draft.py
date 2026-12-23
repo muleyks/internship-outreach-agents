@@ -108,7 +108,7 @@ def test_the_opening_names_their_work():
 
 def test_the_email_ends_with_the_request():
     early = [GOOD.paragraphs[0], GOOD.paragraphs[2], GOOD.paragraphs[1]]
-    assert problems(paragraphs=early) == ["The request for the call must be the last sentence."]
+    assert problems(paragraphs=early) == ["The request for the call must be in the last paragraph."]
 
 
 @pytest.mark.parametrize(("count", "allowed"), [(MAX_SENTENCES, True), (MAX_SENTENCES + 1, False)])

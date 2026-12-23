@@ -3,8 +3,7 @@
 A command-line tool that researches one organisation, looks for a real link between its work and
 your CV, and writes a short email in which every claim can be traced to a source.
 
-**Status:** stage 6 of 8. All four agents are real. Approval, sending and tracking are still
-missing, so nothing can be sent yet.
+**Status:** stage 7 of 8. The whole flow works, from research to tracking. A final clean-up is left.
 
 ## Setup
 
@@ -109,6 +108,36 @@ and decide. A draft that never passes is still shown, clearly marked, and `outre
 
 The tool writes only to people. It does not search for postings or fill in forms, and it stops if an
 organisation accepts applications only that way.
+
+## Approving, sending and tracking
+
+Add `GMAIL_ADDRESS=...` and `GMAIL_APP_PASSWORD=...` to `~/.outreach/.env`. Google creates an
+[app password](https://myaccount.google.com/apppasswords) once 2-step verification is on.
+
+```bash
+outreach approve "Example Energy" --attach my-cv.pdf   # shows the exact email
+outreach send "Example Energy" --to-me                 # optional: see it in your own inbox
+outreach send "Example Energy"
+```
+
+To change the text, save it to a file that starts with `To:` and `Subject:` lines and approve it
+with `--file mail.txt`. Code still checks the address, the lengths and placeholders, but nobody
+compares your own words with the sources.
+
+- You approve by typing the recipient's address. That works only in a terminal, not from a script.
+- The approval stores a fingerprint (SHA-256) of the sender, recipient, subject, text and PDF. If
+  anything differs when you send, nothing goes out. This catches mistakes, not someone who can
+  already change files on your computer.
+- One approval sends one email to one organisation, and a second one is refused. There is no bulk
+  mode.
+- If the connection breaks while sending, the tool does not try again. You look in your Sent folder
+  and tell it with `outreach settle`.
+
+```bash
+outreach list                                  # who, when, and which reminders are due
+outreach reply "Example Energy" "Call on Monday"
+outreach remind "Example Energy" 2027-01-20    # the default is 10 days after sending
+```
 
 ## Private data
 

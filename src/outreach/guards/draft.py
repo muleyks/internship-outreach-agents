@@ -8,7 +8,7 @@ from __future__ import annotations
 import re
 
 from outreach.guards.quotes import missing_numbers
-from outreach.models import Brief, Email
+from outreach.models import Brief, Email, Mail, Research
 
 MAX_WORDS = 300
 MAX_SUBJECT_WORDS = 8
@@ -50,7 +50,7 @@ def draft_problems(email: Email, brief: Brief) -> list[str]:
         problems.append(f"The subject must be one line of at most {MAX_SUBJECT_WORDS} words.")
     if "intern" not in email.subject.lower():
         problems.append("The subject must show that this is about an internship.")
-    if email.to and not _is_published(email.to, brief):
+    if email.to and not _is_published(email.to, brief.research):
         problems.append(
             f"The address {email.to} is not in any source. Use a published one or null."
         )
@@ -70,8 +70,8 @@ def draft_problems(email: Email, brief: Brief) -> list[str]:
     asks = [sentence for sentence in email.sentences if "ask" in sentence.evidence]
     if len(asks) != 1 or "15" not in asks[0].text:
         problems.append("Exactly one sentence must ask for the 15-minute call (ask).")
-    elif email.sentences[-1] is not asks[0]:
-        problems.append("The request for the call must be the last sentence.")
+    elif asks[0] not in email.paragraphs[-1]:
+        problems.append("The request for the call must be in the last paragraph.")
 
     for sentence in email.sentences:
         behind = " ".join(evidence.get(name, "") for name in sentence.evidence)
@@ -91,6 +91,23 @@ def draft_problems(email: Email, brief: Brief) -> list[str]:
     return problems
 
 
+def mail_problems(mail: Mail, research: Research) -> list[str]:
+    """The last check before approval. The user may have rewritten the text by hand."""
+    problems = []
+    if not _is_published(mail.to, research):
+        problems.append(f"The address {mail.to or '(none)'} is not in the saved research.")
+    if not mail.subject or len(mail.subject.split()) > MAX_SUBJECT_WORDS:
+        problems.append(f"The subject needs 1 to {MAX_SUBJECT_WORDS} words.")
+    if (words := len(mail.body.split())) > MAX_WORDS:
+        problems.append(f"The email has {words} words. The limit is {MAX_WORDS}.")
+    for text in (mail.subject, mail.body):
+        if match := PLACEHOLDER.search(text):
+            problems.append(f"There is a placeholder in it ({match[0]}).")
+    if "attached" in mail.body and not mail.attachment:
+        problems.append("The text says that something is attached. Add --attach FILE.")
+    return problems
+
+
 def _is_confirmed(verb: str, names: list[str], brief: Brief) -> bool:
     """How they found the organisation counts only if the user used the same word for it."""
     if any(name.startswith("confirmed") for name in names):
@@ -98,9 +115,9 @@ def _is_confirmed(verb: str, names: list[str], brief: Brief) -> bool:
     return "found" in names and verb in brief.found
 
 
-def _is_published(address: str, brief: Brief) -> bool:
+def _is_published(address: str, research: Research) -> bool:
     """The researcher has to have recorded it, so the user can see where it comes from."""
-    words = " ".join(claim.quote for claim in brief.research.claims).split()
+    words = " ".join(claim.quote for claim in research.claims).split()
     return "@" in address and address in {word.strip("().,;:<>") for word in words}
 
 

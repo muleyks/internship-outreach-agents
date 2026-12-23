@@ -28,8 +28,9 @@ words what the organisation's problem and one experience from the CV facts have 
 what the student would like to learn there. "I worked on a related problem" explains nothing. \
 "Both come down to telling a real fault from a bad sensor" does. Use a second experience only if \
 the link is unclear without it. Two or three sentences.
-3. The request. One sentence, the last one and the only question: a 15-minute call about an \
-Erasmus+ internship. Make it specific by naming the topic the call would be about.
+3. The request. One sentence and the only question: a 15-minute call about an \
+Erasmus+ internship. Make it specific by naming the topic the call would be about. If \
+profile says that the CV is attached, that can follow in a few words.
 
 The whole email has at most 6 sentences and should fit on a phone screen, so aim for about 100 \
 words. Keep the sentences short all the same: cut content instead of packing more into each one.

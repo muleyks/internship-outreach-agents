@@ -57,6 +57,7 @@ def test_ordinary_commit_goes_through(repo):
     ("name", "content", "rule"),
     [
         ("settings.py", f"KEY = '{FAKE_KEY}'", "Anthropic API key"),
+        ("notes.txt", "GMAIL_APP_" + "PASSWORD=abcd efgh", "Gmail app password"),
         (".env", "ANYTHING=1", "environment file"),
         ("cv.pdf", "%PDF-1.7", "file type"),
         ("cv.txt", f"Reach me at {REAL_LOOKING_EMAIL}", "email address"),
