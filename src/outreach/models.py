@@ -6,7 +6,6 @@ Agents exchange these typed objects instead of free text, so code can check ever
 from __future__ import annotations
 
 from datetime import datetime
-from pathlib import Path
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -141,16 +140,6 @@ class Email(Strict):
         return (
             f"To: {to}\nSubject: {self.subject}\n\n{self.greeting}\n\n{self.body}\n\n{self.closing}"
         )
-
-
-class Mail(Strict):
-    """Exactly what goes out. The user approves this, not the draft it came from."""
-
-    sender: str
-    to: str
-    subject: str
-    body: str
-    attachment: Path | None = None
 
 
 class Review(Strict):

@@ -8,7 +8,7 @@ from __future__ import annotations
 import re
 
 from outreach.guards.quotes import missing_numbers
-from outreach.models import Brief, Email, Mail, Research
+from outreach.models import Brief, Email, Research
 
 MAX_WORDS = 300
 MAX_SUBJECT_WORDS = 8
@@ -88,23 +88,6 @@ def draft_problems(email: Email, brief: Brief) -> list[str]:
     everything = " ".join([*evidence.values(), brief.research.organisation])
     for text in (email.subject, email.greeting):
         problems.extend(f'"{text}": {problem}' for problem in _sentence_problems(text, everything))
-    return problems
-
-
-def mail_problems(mail: Mail, research: Research) -> list[str]:
-    """The last check before approval. The user may have rewritten the text by hand."""
-    problems = []
-    if not _is_published(mail.to, research):
-        problems.append(f"The address {mail.to or '(none)'} is not in the saved research.")
-    if not mail.subject or len(mail.subject.split()) > MAX_SUBJECT_WORDS:
-        problems.append(f"The subject needs 1 to {MAX_SUBJECT_WORDS} words.")
-    if (words := len(mail.body.split())) > MAX_WORDS:
-        problems.append(f"The email has {words} words. The limit is {MAX_WORDS}.")
-    for text in (mail.subject, mail.body):
-        if match := PLACEHOLDER.search(text):
-            problems.append(f"There is a placeholder in it ({match[0]}).")
-    if "attached" in mail.body and not mail.attachment:
-        problems.append("The text says that something is attached. Add --attach FILE.")
     return problems
 
 

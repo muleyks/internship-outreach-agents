@@ -124,6 +124,13 @@ def test_a_rejected_draft_is_shown_with_a_clear_mark(home, capsys):
         assert text in shown
 
 
+def test_the_plain_email_can_be_saved_and_edited(home, capsys):
+    draft = SavedDraft(email=GOOD, passed=True, problems=[], warnings=[], evidence=BRIEF.evidence)
+    save_draft("Northwind Turbines", draft)
+    assert cli.main(["show", "Northwind Turbines", "--plain"]) == 0
+    assert capsys.readouterr().out.strip() == GOOD.render()
+
+
 def test_nothing_is_written_until_the_user_says_how_they_found_them(home, capsys):
     with pytest.raises(SystemExit):
         cli.main(["write", "Northwind Turbines"])

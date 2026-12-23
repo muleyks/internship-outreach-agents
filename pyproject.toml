@@ -1,7 +1,7 @@
 [project]
 name = "internship-outreach-agents"
 version = "0.1.0"
-description = "Evidence-checked, human-approved internship outreach with small LLM agents"
+description = "Prepares evidence-checked internship emails with small LLM agents"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [

@@ -1,72 +1,137 @@
 # internship-outreach-agents
 
 A command-line tool that researches one organisation, looks for a real link between its work and
-your CV, and writes a short email in which every claim can be traced to a source.
+your CV, and prepares a short cold email in which every claim can be traced to a source. It cannot
+send anything: you read the email and send it yourself.
 
-**Status:** stage 7 of 8. The whole flow works, from research to tracking. A final clean-up is left.
+## The problem
+
+I am looking for an Erasmus+ internship and wanted to write to people directly. A good cold email
+takes an hour of reading. An LLM writes one in seconds, but it praises the company in stock phrases,
+makes up facts, and invents experience you do not have. The reader notices, and your name is under
+it.
+
+This project uses LLM agents for the reading and writing, and does not trust them. The rules that
+matter are enforced in code, not only asked for in a prompt:
+
+| Rule | How it is enforced |
+| --- | --- |
+| No claim without a source | A claim is saved only if its quote is in the page or CV word for word |
+| No email goes out by itself | There is no sending code, and a test fails if a mail library is imported |
+| Not twice to the same people | It refuses to write to an organisation you already recorded as sent |
+| No private data on GitHub | A pre-commit hook and CI scan for CVs, keys and personal addresses |
+| Web pages cannot give orders | The agent that reads the web never sees the CV and opens only known links |
+
+## How it works
+
+```mermaid
+flowchart TD
+    web[(Web pages and papers)] --> R["Researcher<br/>agent with tools"]
+    R -->|claims with quotes| Q{{"Code: is each quote<br/>in the source?"}}
+    Q --> M["Matcher<br/>one model call"]
+    CV[(Your CV)] --> M
+    M -->|no real link| X[Do not write]
+    M -->|one problem, up to two experiences| W["Writer<br/>one model call"]
+    F[/"You: how you found them"/] --> W
+    W --> C{{"Code: length, order, numbers,<br/>addresses, stock phrases"}}
+    C --> A["Auditor<br/>one model call"]
+    C -->|problems| W
+    A -->|problems, at most 2 revisions| W
+    A -->|passed| H[/"You read, edit and send it"/]
+    H --> T[("Tracking: whom, when,<br/>reply, reminder")]
+```
+
+Only the researcher is an agent in the strict sense: it decides which page to open next. The other
+three are single model calls with a fixed output format, because their task needs no choices about
+what to do next. Plain Python decides the order of the steps. There is no agent framework: the tool
+loop is short, and writing it by hand keeps every limit in view.
+
+Each step sees only what it needs. The researcher never gets the CV, the writer gets only the chosen
+CV facts, and the auditor is not told why the others made their choices.
+
+## Example
+
+`outreach demo` runs the pipeline with a fictional company, a fictional CV and scripted agents, so
+it needs no API key. It shows the format, not the quality of the model:
+
+```text
+To: (no published address found)
+Subject: Erasmus+ internship: gearbox temperature alarms
+
+Dear Northwind Turbines team,
+
+I found Northwind Turbines while looking for companies that work on wind turbine faults. You flag
+unusual gearbox temperatures before a turbine fails.
+
+I'm a final-year Computer Engineering student, and I built an anomaly detector for pump sensor data
+in Python. Both come down to finding readings that do not look normal, and I would like to learn how
+such alarms are tuned on real machines.
+
+Would you have 15 minutes for a call about gearbox alarms and an Erasmus+ internship from July 2027?
+
+Best regards,
+Alex Doe
+```
+
+With real agents, `outreach write` also prints the quote behind every sentence.
 
 ## Setup
+
+Python 3.11 or newer:
 
 ```bash
 python -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"
 git config core.hooksPath .githooks   # turns on the private-data check before each commit
+outreach demo
 ```
 
-## Try it
+For real use, put `ANTHROPIC_API_KEY=...` in `~/.outreach/.env`.
+
+## Usage
+
+Once:
 
 ```bash
-outreach demo                          # fictional company and CV, no API key needed
-outreach read https://example.com      # read one page and save it as a source
-outreach papers "wind power forecasting"
-pytest
+outreach cv my-cv.pdf          # saves the text without your phone number and email address
+outreach profile --name "Alex Doe" \
+  --about "I'm a final-year student, looking for an internship from July 2027. My CV is attached."
 ```
 
-## Reading pages
+For each organisation:
 
-The reader follows robots.txt, waits between requests and never tries to get past a login or a
-CAPTCHA. When it cannot read a page it says why, and you can paste the text yourself:
+```bash
+outreach research https://example.com
+outreach match "Example Energy"
+outreach write "Example Energy" --found "I found you while looking for wind energy companies"
+outreach show "Example Energy" --plain           # only the email, ready to copy
+```
+
+After you have sent it from your own mailbox:
+
+```bash
+outreach sent "Example Energy"                   # saves the date and sets a reminder
+outreach list                                    # who, when, and which reminders are due
+outreach reply "Example Energy" "Call on Monday"
+outreach remind "Example Energy" 2027-01-20      # the default is 10 days after sending
+```
+
+### Research
+
+The researcher follows robots.txt, waits between requests and never tries to get past a login or a
+CAPTCHA. If it cannot read a page it says so, and you can paste the text yourself:
 
 ```bash
 outreach read https://example.com/team --text-file team.txt
 ```
 
-## Researching an organisation
+It opens only the organisation's own site, or a site you add with `--allow`. Papers come from arXiv
+and OpenAlex, and from Semantic Scholar if you add `SEMANTIC_SCHOLAR_API_KEY`.
 
-Put `ANTHROPIC_API_KEY=...` in the file `~/.outreach/.env`, then run:
-
-```bash
-outreach research https://example.com
-```
-
-The researcher is a Claude agent that chooses which pages to open. It uses `claude-opus-5-6`, and
-one run can cost at most $1.50. Web pages can contain instructions aimed at AI tools, so the code
-limits what the agent can do even if a page takes it over:
-
-- it never receives your CV and has no tool that sends anything
-- it opens only the organisation's own site, or a site you add with `--allow`
-- a claim is saved only if its quote is in the source word for word
-
-`tests/test_injection.py` plays an agent that obeys the attacker. `pytest -m live` runs the same
-attack page against the real model and costs a little money.
-
-A quote proves that the words are on the page, not that the page is true or that the claim follows
-from them.
-
-Papers come from arXiv and OpenAlex. Semantic Scholar is searched too if you save a key as
-`SEMANTIC_SCHOLAR_API_KEY=...` in the same `.env` file. Without a key it refused every request we
-tried (HTTP 429), because everyone without a key shares one limit.
-
-## Finding a real link
-
-```bash
-outreach cv my-cv.pdf          # saves the text without your phone number and email address
-outreach match "Example Energy"
-```
+### Match
 
 The question is not whether you can solve what they cannot. It is whether you have a real base to
-start from and something concrete to learn there. The matcher sorts each possible link into one of
-three kinds, and code then decides:
+start from and something concrete to learn there. The model names the kind of link, and code decides:
 
 | Kind of link | Decision |
 | --- | --- |
@@ -74,72 +139,56 @@ three kinds, and code then decides:
 | new work, but a project or job of yours shows a skill it needs | write |
 | only a shared topic, language or tool | do not write |
 
-A link whose quote is not in your CV is never used.
+It also stops if the organisation accepts applications only through a form or a posting. The tool
+writes only to people.
 
-## Writing the email
+### Write
 
-```bash
-outreach profile --name "Alex Doe" \
-  --about "I'm a final-year student, looking for an internship from July 2027."
-outreach write "Example Energy" --found "I found you while looking for wind energy companies"
-```
+The email has three short paragraphs: how you found them and what they do, who you are and why you
+write, and one request for a 15-minute call. Only you know how you found them, so `--found` is
+required.
 
-The writer drafts the whole email in three short paragraphs: how you found them and what they do,
-who you are and why you write, and one request for a 15-minute call. Only you know how you found
-them, so `--found` is required and the writer may not add to it. Two checks follow, and a rejected
-draft goes back to the writer up to two times.
+Code checks what can be counted or compared: at most 6 sentences and 300 words, no placeholders or
+stock phrases, every number and month present in the evidence, and a recipient address that is
+published in a source. "I read your article" is refused unless you pass `--confirm "I read ..."`.
 
-**Code** checks what can be counted or compared:
+The auditor judges the rest, such as whether a sentence says more than its evidence. An unsupported
+statement or a broken rule stops the email. Notes on style are shown to you. A rejected draft goes
+back to the writer at most twice, and `outreach show` prints the last one again for free.
 
-- at most 6 sentences and 300 words, at most 8 words in the subject, and no placeholders or stock
-  phrases
-- it opens with how you found them and their work, and ends with the only request
-- every sentence names its evidence, and every number, month and link is in that evidence
-- the recipient's address is published in a source, never guessed from a name
-- "I read your article" is refused unless you pass `--confirm "I read your article on ..."`
+Emails you like can go into `~/.outreach/examples/` as `.txt` files. The writer takes their tone.
 
-**The auditor**, a separate model call, judges the rest: whether each sentence says more than its
-evidence, and whether the link is explained. It never sees why the other agents made their choices.
-It can be wrong, so read the email before you use it.
+## Cost
 
-The auditor sorts what it finds. An unsupported statement, a result without the limit your
-CV puts on it, or a broken rule stops the email. Notes on style do not: you see them below the draft
-and decide. A draft that never passes is still shown, clearly marked, and `outreach show "Example Energy"` shows the last draft again for free.
+The agents use `claude-opus-5-6`. Each command stops before it could spend more than $1.50. In the
+first real runs, all on one organisation, research cost $0.37, matching $0.04 to $0.10 and writing
+$0.12 to $0.22.
 
-The tool writes only to people. It does not search for postings or fill in forms, and it stops if an
-organisation accepts applications only that way.
-
-## Approving, sending and tracking
-
-Add `GMAIL_ADDRESS=...` and `GMAIL_APP_PASSWORD=...` to `~/.outreach/.env`. Google creates an
-[app password](https://myaccount.google.com/apppasswords) once 2-step verification is on.
+## Tests
 
 ```bash
-outreach approve "Example Energy" --attach my-cv.pdf   # shows the exact email
-outreach send "Example Energy" --to-me                 # optional: see it in your own inbox
-outreach send "Example Energy"
+pytest           # no network, no API key
+pytest -m live   # a few tests against the real model, costs a little money
 ```
 
-To change the text, save it to a file that starts with `To:` and `Subject:` lines and approve it
-with `--file mail.txt`. Code still checks the address, the lengths and placeholders, but nobody
-compares your own words with the sources.
+Each guardrail has tests that make the mistake it should catch. `tests/test_injection.py` plays an
+agent that obeys an attacker's web page and checks that it still cannot leak the CV, open other
+sites or save a claim that is not on the page.
 
-- You approve by typing the recipient's address. That works only in a terminal, not from a script.
-- The approval stores a fingerprint (SHA-256) of the sender, recipient, subject, text and PDF. If
-  anything differs when you send, nothing goes out. This catches mistakes, not someone who can
-  already change files on your computer.
-- One approval sends one email to one organisation, and a second one is refused. There is no bulk
-  mode.
-- If the connection breaks while sending, the tool does not try again. You look in your Sent folder
-  and tell it with `outreach settle`.
+## Limits
 
-```bash
-outreach list                                  # who, when, and which reminders are due
-outreach reply "Example Energy" "Call on Monday"
-outreach remind "Example Energy" 2027-01-20    # the default is 10 days after sending
-```
+- A quote proves that the words are on the page, not that the page is true or that the claim follows
+  from it. That second step is judged by a model, which can be wrong. Read the email before you
+  send it.
+- If you change the text yourself, nothing compares your version with the sources.
+- Tracking knows only what you record. It does not read your mailbox.
+- Pages that need JavaScript, a login or a CAPTCHA are not read.
+- The real agents have been tried on one organisation so far. There is no measurement yet of how
+  often the matcher or the auditor is wrong.
+- It handles one organisation at a time, does not find organisations for you and has no graphical interface.
 
 ## Private data
 
-Your CV, real emails and API keys live in `~/.outreach`, never in this repository. The tool refuses
-to start if that folder is inside a git repository.
+Your CV, real emails, API keys and the tracking file live in `~/.outreach`, never in this
+repository. The tool refuses to start if that folder is inside a git repository. What the agents
+read is sent to the Claude API, including the text of your CV.

@@ -1,4 +1,4 @@
-"""Fictional agents that run the pipeline without an API key. Real agents replace them later."""
+"""Fictional agents and data, for `outreach demo` and the tests. No API key needed."""
 
 from __future__ import annotations
 
