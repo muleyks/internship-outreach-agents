@@ -33,8 +33,8 @@ the CV quotes. A sentence is untrue if
 - it states a fact about the organisation or the student that the evidence does not support
 - it is stronger than the evidence: work in progress told as a result, a part told as the whole, a \
 team's result told as the student's own, or a cause that the evidence does not give
-- it gives a result without a limit that the CV itself puts on that result, such as a gain that came \
-from a flaw in the data. The reader has the CV and would see what was left out
+- it gives a result without a limit that the CV itself puts on that result, such as a gain that \
+came from a flaw in the data. The reader has the CV and would see what was left out
 - it says that the student read, saw or follows something of theirs without evidence whose id \
 starts with "confirmed"
 A wish, a plan or a polite request needs no proof, as long as it contains no unsupported fact. \
