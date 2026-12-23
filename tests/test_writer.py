@@ -124,6 +124,26 @@ def test_a_rejected_draft_is_shown_with_a_clear_mark(home, capsys):
         assert text in shown
 
 
+def test_the_email_is_kept_as_a_file_and_edits_are_never_overwritten(home, tmp_path, capsys):
+    def show(passed, problems):
+        draft = SavedDraft(
+            email=GOOD, passed=passed, problems=problems, warnings=[], evidence=BRIEF.evidence
+        )
+        save_draft("Northwind Turbines", draft)
+        cli.main(["show", "Northwind Turbines"])
+        return capsys.readouterr().out
+
+    first, second = (tmp_path / "mails" / f"northwind-turbines{n}.txt" for n in ("", "-2"))
+    assert str(first) in show(True, [])
+    assert first.read_text().strip() == GOOD.render()
+    show(True, [])
+    assert not second.exists()  # the same email is not saved twice
+    first.write_text("my own version")
+    assert str(second) in show(False, ["Too strong."])
+    assert first.read_text() == "my own version"
+    assert second.read_text().startswith("DID NOT PASS THE CHECKS")
+
+
 def test_the_plain_email_can_be_saved_and_edited(home, capsys):
     draft = SavedDraft(email=GOOD, passed=True, problems=[], warnings=[], evidence=BRIEF.evidence)
     save_draft("Northwind Turbines", draft)

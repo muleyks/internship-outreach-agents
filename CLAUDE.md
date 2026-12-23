@@ -23,8 +23,8 @@ running them.
 - The researcher reads untrusted web pages. It must never receive the CV or a tool that writes or
   sends anything.
 - Respect robots.txt. Never work around a login or a CAPTCHA.
-- Private data stays in `~/.outreach`. Use the fictional data from `src/outreach/demo.py` in tests
-  and docs. Never skip the pre-commit hook.
+- Private data stays in `~/.outreach` and `~/Documents/outreach-mails`. Use the fictional data
+  from `src/outreach/demo.py` in tests and docs. Never skip the pre-commit hook.
 
 ## How to change things
 

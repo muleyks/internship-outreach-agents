@@ -155,7 +155,11 @@ published in a source. "I read your article" is refused unless you pass `--confi
 
 The auditor judges the rest, such as whether a sentence says more than its evidence. An unsupported
 statement or a broken rule stops the email. Notes on style are shown to you. A rejected draft goes
-back to the writer at most twice, and `outreach show` prints the last one again for free.
+back to the writer at most twice.
+
+Every email is saved as a text file in `~/Documents/outreach-mails` (`OUTREACH_MAILS` changes the
+folder). An existing file is never overwritten, so your edits are safe. `outreach show` prints the last draft
+again for free, and saves the file if it is missing.
 
 Emails you like can go into `~/.outreach/examples/` as `.txt` files. The writer takes their tone.
 
@@ -186,10 +190,12 @@ sites or save a claim that is not on the page.
 - Pages that need JavaScript, a login or a CAPTCHA are not read.
 - The real agents have been tried on one organisation so far. There is no measurement yet of how
   often the matcher or the auditor is wrong.
-- It handles one organisation at a time, does not find organisations for you and has no graphical interface.
+- It handles one organisation at a time, does not find organisations for you and has no
+  graphical interface.
 
 ## Private data
 
-Your CV, real emails, API keys and the tracking file live in `~/.outreach`, never in this
-repository. The tool refuses to start if that folder is inside a git repository. What the agents
+Your CV, API keys and the tracking file live in `~/.outreach`, and your emails also in
+`~/Documents/outreach-mails`. Neither belongs in this repository, and the tool refuses to use a
+folder inside a git repository. What the agents
 read is sent to the Claude API, including the text of your CV.

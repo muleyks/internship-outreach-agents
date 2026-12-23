@@ -19,6 +19,7 @@ from outreach.models import Brief, Email, Profile, SavedDraft
 from outreach.paths import private_dir
 from outreach.pipeline import Revision, run, write_email
 from outreach.store import (
+    export_mail,
     load_cv,
     load_draft,
     load_examples,
@@ -91,7 +92,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     write.set_defaults(handler=_write)
 
-    show = commands.add_parser("show", help="show the last draft again, free of charge")
+    show = commands.add_parser("show", help="show the last draft again and save it as a file, free")
     show.add_argument("organisation")
     show.add_argument("--plain", action="store_true", help="only the email, ready to copy")
     show.set_defaults(handler=_show)
@@ -299,7 +300,7 @@ def _write(args: argparse.Namespace) -> int:
         print(f"Cost: ${budget.spent:.3f}\n", file=sys.stderr)
     if result.email:
         save(result.email, [], list(result.warnings))
-    return _print_draft(load_draft(research.organisation))
+    return _print_draft(research.organisation, load_draft(research.organisation))
 
 
 def _show(args: argparse.Namespace) -> int:
@@ -310,10 +311,10 @@ def _show(args: argparse.Namespace) -> int:
     if args.plain:
         print(draft.email.render())
         return 0
-    return _print_draft(draft)
+    return _print_draft(args.organisation, draft)
 
 
-def _print_draft(draft: SavedDraft) -> int:
+def _print_draft(organisation: str, draft: SavedDraft) -> int:
     if not draft.passed:
         print("DID NOT PASS THE CHECKS. Do not send it like this.", *draft.problems, sep="\n- ")
         print()
@@ -323,6 +324,7 @@ def _print_draft(draft: SavedDraft) -> int:
         print(f'- {used}: "{draft.evidence.get(used, "missing")}"')
     if draft.warnings:
         print("\nNotes on style, for you to decide:", *draft.warnings, sep="\n- ")
+    print(f"\nSaved to {export_mail(organisation, draft)}")
     return 0 if draft.passed else 1
 
 

@@ -10,7 +10,7 @@ from pypdf import PdfReader
 
 from outreach.guards.private_data import EMAIL, PHONE
 from outreach.models import Match, Profile, Research, SavedDraft, Source
-from outreach.paths import private_dir
+from outreach.paths import mails_dir, private_dir
 from outreach.tools.fetch import source_id
 
 
@@ -119,3 +119,20 @@ def load_draft(organisation: str) -> SavedDraft | None:
     if not path.exists():
         return None
     return SavedDraft.model_validate_json(path.read_text(encoding="utf-8"))
+
+
+def export_mail(organisation: str, draft: SavedDraft) -> Path:
+    """Save the email as a text file. An existing file may hold the user's edits, so it stays."""
+    text = f"{draft.email.render()}\n"
+    if not draft.passed:
+        problems = "".join(f"- {problem}\n" for problem in draft.problems)
+        text = f"DID NOT PASS THE CHECKS. Do not send it like this.\n{problems}\n{text}"
+    name, number = _file_name(organisation), 1
+    while True:
+        path = mails_dir() / (f"{name}.txt" if number == 1 else f"{name}-{number}.txt")
+        if not path.exists():
+            path.write_text(text, encoding="utf-8")
+            return path
+        if path.read_text(encoding="utf-8") == text:
+            return path
+        number += 1
