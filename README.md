@@ -55,7 +55,7 @@ CV facts, and the auditor is not told why the others made their choices.
 it needs no API key. It shows the format, not the quality of the model:
 
 ```text
-To: (no published address found)
+To: (no published address found, look for a form on their site)
 Subject: Erasmus+ internship: gearbox temperature alarms
 
 Dear Northwind Turbines team,
@@ -123,8 +123,8 @@ new one only if you add `--again`, or if the last draft did not pass the checks.
 
 Emails are for an Erasmus+ internship unless you say otherwise. For a mandatory summer internship,
 save a second profile and add `--for summer` when you write. Each kind has its own profile, language
-(Turkish for summer, or choose with `--language`) and examples (`~/.outreach/examples/summer/`), and a summer email that mentions
-Erasmus is refused.
+(Turkish for summer, or choose with `--language`) and examples (`~/.outreach/examples/summer/`), and
+a summer email that mentions Erasmus is refused.
 
 ```bash
 outreach profile --for summer --name "Alex Doe" \
@@ -160,8 +160,9 @@ decides. The first line of the output says `WRITE` or `DO NOT WRITE`:
 | new work, but a project or job of yours shows a skill it needs | write |
 | only a shared topic, language or tool | do not write |
 
-It also stops if the organisation accepts applications only through a form or a posting. The tool
-writes only to people.
+If the organisation accepts applications only through a form, the tool prepares the text and shows
+the page, and you fill in the form yourself. It stops if they accept applications only for
+advertised openings.
 
 ### Write
 
@@ -179,8 +180,8 @@ at first reading. An unsupported statement, an unclear sentence or a broken rule
 Notes on style are shown to you. A rejected draft goes back to the writer at most twice.
 
 Every email is saved as a text file in `~/Documents/outreach-mails` (`OUTREACH_MAILS` changes the
-folder). An existing file is never overwritten, so your edits are safe. `outreach show` prints the last
-draft again for free, and saves the file if it is missing.
+folder). An existing file is never overwritten, so your edits are safe. `outreach show` prints the
+last draft again for free, and saves the file if it is missing.
 
 Emails you like can go into `~/.outreach/examples/` as `.txt` files. The writer takes their style.
 

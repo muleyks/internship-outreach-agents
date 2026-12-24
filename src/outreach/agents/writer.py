@@ -150,7 +150,8 @@ class ClaudeWriter:
             greeting = f"Dear {name if known else f'{brief.research.short_name} team'},"
             sign_off = "Best regards,"
         return Email(
-            to=draft.to,
+            to=None if match.form else draft.to,
+            form=match.form,
             subject=draft.subject.strip(),
             greeting=greeting,
             paragraphs=[

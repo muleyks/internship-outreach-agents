@@ -88,6 +88,7 @@ class Match(Strict):
     claim_id: str | None = None
     cv_facts: list[CvFact] = Field(default=[], max_length=2)
     to_learn: str = ""  # what the student wants to learn there
+    form: str | None = None  # the page that says they accept only a form
 
     @model_validator(mode="after")
     def writing_needs_both_sides(self) -> Match:
@@ -160,6 +161,7 @@ class Sentence(Strict):
 
 class Email(Strict):
     to: str | None  # None if the organisation publishes no address
+    form: str | None = None  # set if they accept only a form, which the user fills in
     subject: str
     greeting: str
     paragraphs: list[list[Sentence]]
@@ -174,10 +176,10 @@ class Email(Strict):
         return "\n\n".join(" ".join(s.text for s in paragraph) for paragraph in self.paragraphs)
 
     def render(self) -> str:
-        to = self.to or "(no published address found)"
-        return (
-            f"To: {to}\nSubject: {self.subject}\n\n{self.greeting}\n\n{self.body}\n\n{self.closing}"
-        )
+        to = f"To: {self.to or '(no published address found, look for a form on their site)'}"
+        if self.form:
+            to = f"For the form, see: {self.form}"
+        return f"{to}\nSubject: {self.subject}\n\n{self.greeting}\n\n{self.body}\n\n{self.closing}"
 
 
 class Review(Strict):

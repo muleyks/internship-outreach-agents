@@ -45,14 +45,18 @@ def test_a_sent_email_gets_a_reminder():
     assert row["remind_on"] == later.isoformat()
 
 
-def test_the_recipient_comes_from_the_draft():
+@pytest.mark.parametrize(
+    ("address", "expected"),
+    [({"to": TO}, TO), ({"form": demo.URL}, demo.URL), ({}, "a form on their site")],
+)
+def test_the_recipient_comes_from_the_draft(address, expected):
     research = demo.DemoResearcher().research(demo.URL)
     match = demo.DemoMatcher().match(research, demo.CV)
     brief = Brief(research=research, match=match, profile=demo.PROFILE_DATA, found=demo.FOUND)
-    email = demo.DemoWriter().write(brief, None).model_copy(update={"to": TO})
+    email = demo.DemoWriter().write(brief, None).model_copy(update=address)
     save_draft(NAME, SavedDraft(email=email, passed=True, problems=[], warnings=[], evidence={}))
     assert cli.main(["sent", NAME]) == 0
-    assert tracking.find(NAME)["recipient"] == TO
+    assert tracking.find(NAME)["recipient"] == expected
 
 
 def test_without_a_recipient_it_asks_for_one(capsys):

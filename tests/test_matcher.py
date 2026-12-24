@@ -63,8 +63,8 @@ INVENTED = {
 WRONG_NUMBER = {**STRONG, "cv_facts": [{**STRONG["cv_facts"][0], "text": "Built 12 detectors."}]}
 
 
-def answer(*links, blocked_by=None):
-    return reply({"links": list(links), "blocked_by": blocked_by})
+def answer(*links, blocked_by=None, form_only=None):
+    return reply({"links": list(links), "blocked_by": blocked_by, "form_only": form_only})
 
 
 def match(*replies):
@@ -101,6 +101,12 @@ def test_a_rule_that_excludes_the_applicant_beats_a_strong_link():
     assert "already live in the Netherlands" in result.reason
 
 
+def test_a_form_is_no_reason_against_writing():
+    result, _ = match(answer(STRONG, form_only="c2"))
+    assert (result.decision, result.form) == ("write", SOURCE.url)
+    assert match(answer(STRONG, form_only="c9"))[0].form is None
+
+
 def test_an_invented_experience_is_sent_back_once():
     result, client = match(answer(INVENTED), answer(STRONG))
     assert result.decision == "write"
@@ -115,7 +121,11 @@ def test_an_uncorrected_link_is_never_used(bad):
 
 
 @pytest.mark.parametrize(
-    "bad", [reply({"links": [], "blocked_by": None}, "max_tokens"), reply({"links": "none"})]
+    "bad",
+    [
+        reply({"links": [], "blocked_by": None, "form_only": None}, "max_tokens"),
+        reply({"links": "none"}),
+    ],
 )
 def test_a_cut_off_or_malformed_answer_is_an_error(bad):
     with pytest.raises(NoAnswer):

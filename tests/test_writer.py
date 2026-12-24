@@ -82,6 +82,13 @@ def test_only_a_person_named_in_a_source_is_greeted(recipient, greeting):
     assert result.email.greeting.startswith(greeting)
 
 
+def test_a_text_for_a_form_shows_the_page_instead_of_an_address():
+    brief = BRIEF.model_copy(update={"match": MATCH.model_copy(update={"form": demo.URL})})
+    result, _ = write({**DRAFT, "to": "someone@example.com"}, brief=brief)
+    assert result.email.to is None
+    assert result.email.render().startswith(f"For the form, see: {demo.URL}\n")
+
+
 @pytest.fixture
 def home(tmp_path, monkeypatch):
     monkeypatch.setenv("OUTREACH_HOME", str(tmp_path / "private"))

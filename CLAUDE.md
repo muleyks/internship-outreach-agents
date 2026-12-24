@@ -18,7 +18,8 @@ running them.
 ## Rules that must hold
 
 - The tool never sends email. Do not add sending code.
-- One organisation per run. No bulk mode, no job postings, no application forms.
+- One organisation per run. No bulk mode, no job postings. The user fills in forms: the tool only
+  prepares the text and never fills in or submits one.
 - Every claim needs a word-for-word quote from a saved source or the CV.
 - The researcher reads untrusted web pages. It must never receive the CV or a tool that writes or
   sends anything.

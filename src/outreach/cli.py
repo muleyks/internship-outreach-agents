@@ -287,6 +287,8 @@ def _print_match(research: Research, match: Match) -> int:
         return 0
     claim = next(claim for claim in research.claims if claim.id == match.claim_id)
     print(f"WRITE to {research.organisation}. There is a real link.\n")
+    if match.form:
+        print(f"They accept only a form. You fill it in yourself: {match.form}\n")
     print(f'They: {claim.text}\n  "{claim.quote}"')
     for fact in match.cv_facts:
         print(f'You:  {fact.text}\n  "{fact.quote}"')
@@ -417,9 +419,11 @@ def _sent(args: argparse.Namespace) -> int:
     if _already_sent(args.organisation):
         return 1
     draft = load_draft(args.organisation)
-    recipient = args.to or (draft.email.to if draft else None)
+    recipient = args.to
+    if draft and not recipient:
+        recipient = draft.email.to or draft.email.form or "a form on their site"
     if not recipient:
-        print("There is no address in the draft. Add --to ADDRESS.", file=sys.stderr)
+        print("There is no saved draft for this name. Add --to ADDRESS.", file=sys.stderr)
         return 1
     tracking.record_sent(args.organisation, recipient, args.on or date.today())
     print(f"Saved. Reminder on {tracking.find(args.organisation)['remind_on']}.")
