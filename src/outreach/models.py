@@ -96,15 +96,37 @@ class Match(Strict):
         return self
 
 
+Kind = Literal["erasmus", "summer"]
+Language = Literal["en", "tr"]
+
+# What every email asks for, and nothing more.
+ASKS: dict[tuple[Kind, Language], str] = {
+    ("erasmus", "en"): "a 15-minute call about an Erasmus+ internship",
+    ("erasmus", "tr"): "Erasmus+ stajı hakkında 15 dakikalık bir görüşme",
+    ("summer", "en"): "a 15-minute call about a mandatory summer internship",
+    ("summer", "tr"): "zorunlu yaz stajı hakkında 15 dakikalık bir görüşme",
+}
+
+
 class Profile(Strict):
     """What the user says about themselves. Emails may not go beyond it."""
+
+    kind: Kind = "erasmus"
+    language: Language = "en"  # of the email
 
     name: str
     about: str  # who you are, what you are looking for and when
 
+    @property
+    def internship(self) -> str:
+        """For the prompts, which are in English whatever the email is in."""
+        return ASKS[self.kind, "en"].removeprefix("a 15-minute call about ")
 
-# What every email asks for, and nothing more.
-ASK = "a 15-minute call about an Erasmus+ internship"
+    @model_validator(mode="after")
+    def the_two_kinds_are_not_mixed(self) -> Profile:
+        if self.kind != "erasmus" and "erasmus" in self.about.lower():
+            raise ValueError("Leave Erasmus out of the profile for the summer internship.")
+        return self
 
 
 class Brief(Strict):
@@ -125,7 +147,7 @@ class Brief(Strict):
             **{f"confirmed{number}": text for number, text in enumerate(self.confirmed, 1)},
             "found": self.found,
             "profile": self.profile.about,
-            "ask": ASK,
+            "ask": ASKS[self.profile.kind, self.profile.language],
         }
 
 

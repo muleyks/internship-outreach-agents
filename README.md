@@ -119,6 +119,20 @@ outreach remind "Example Energy" 2027-01-20      # the default is 10 days after 
 A result that is already saved is shown again for free. `research`, `match` and `write` pay for a
 new one only if you add `--again`, or if the last draft did not pass the checks.
 
+### Two kinds of internship
+
+Emails are for an Erasmus+ internship unless you say otherwise. For a mandatory summer internship,
+save a second profile and add `--for summer` when you write. Each kind has its own profile, language
+(Turkish for summer, or choose with `--language`) and examples (`~/.outreach/examples/summer/`), and a summer email that mentions
+Erasmus is refused.
+
+```bash
+outreach profile --for summer --name "Alex Doe" \
+  --about "Bilgisayar mühendisliği öğrencisiyim. Haziran 2027'de zorunlu yaz stajı arıyorum."
+outreach write "Example Energy" --for summer \
+  --found "Sizi rüzgar enerjisi şirketleri ararken buldum"
+```
+
 ### Research
 
 The researcher follows robots.txt, waits between requests and never tries to get past a login or a

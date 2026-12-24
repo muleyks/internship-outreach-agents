@@ -10,7 +10,7 @@ from pydantic import ValidationError
 from pypdf import PdfReader
 
 from outreach.guards.private_data import EMAIL, PHONE
-from outreach.models import Match, Profile, Research, SavedDraft, Source
+from outreach.models import Kind, Match, Profile, Research, SavedDraft, Source
 from outreach.paths import mails_dir, private_dir
 from outreach.tools.fetch import source_id
 
@@ -125,13 +125,17 @@ def load_match(organisation: str) -> Match | None:
 
 
 def save_profile(profile: Profile) -> Path:
-    path = private_dir() / "profile.json"
+    path = _profile_file(profile.kind)
     path.write_text(profile.model_dump_json(indent=2), encoding="utf-8")
     return path
 
 
-def load_profile() -> Profile | None:
-    path = private_dir() / "profile.json"
+def _profile_file(kind: Kind) -> Path:
+    return private_dir() / ("profile.json" if kind == "erasmus" else f"profile-{kind}.json")
+
+
+def load_profile(kind: Kind = "erasmus") -> Profile | None:
+    path = _profile_file(kind)
     if not path.exists():
         return None
     try:
@@ -140,9 +144,13 @@ def load_profile() -> Profile | None:
         return None
 
 
-def load_examples(organisation: str) -> list[str]:
-    """Emails the user likes. The one to this organisation is left out, or it would be copied."""
-    files = sorted((private_dir() / "examples").glob("*.txt"))
+def load_examples(organisation: str, kind: Kind = "erasmus") -> list[str]:
+    """Emails the user likes, for this kind of internship.
+
+    The one to this organisation is left out, or it would be copied.
+    """
+    folder = private_dir() / "examples"
+    files = sorted((folder if kind == "erasmus" else folder / kind).glob("*.txt"))
     return [
         file.read_text(encoding="utf-8") for file in files if file.stem != _file_name(organisation)
     ]

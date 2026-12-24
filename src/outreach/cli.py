@@ -8,6 +8,7 @@ from pathlib import Path
 
 import anthropic
 from dotenv import load_dotenv
+from pydantic import ValidationError
 
 from outreach import demo, tracking
 from outreach.agents.auditor import ClaudeAuditor
@@ -78,6 +79,10 @@ def main(argv: list[str] | None = None) -> int:
     profile = commands.add_parser("profile", help="save who you are and what you look for")
     profile.add_argument("--name", required=True)
     profile.add_argument("--about", required=True, help="one or two sentences, with your dates")
+    profile.add_argument(
+        "--language", choices=["en", "tr"], help="of the emails; summer: tr, erasmus: en"
+    )
+    _add_kind(profile)
     profile.set_defaults(handler=_profile)
 
     write = commands.add_parser("write", help="write the email for a saved match (uses the API)")
@@ -95,6 +100,7 @@ def main(argv: list[str] | None = None) -> int:
         metavar="TEXT",
         help='something of theirs you really read or saw, such as "I read your article on drift"',
     )
+    _add_kind(write)
     _add_again(write)
     write.set_defaults(handler=_write)
 
@@ -127,6 +133,16 @@ def main(argv: list[str] | None = None) -> int:
     if hasattr(args, "organisation"):
         args.organisation = full_name(args.organisation)
     return args.handler(args)
+
+
+def _add_kind(command: argparse.ArgumentParser) -> None:
+    command.add_argument(
+        "--for",
+        dest="kind",
+        choices=["erasmus", "summer"],
+        default="erasmus",
+        help="Erasmus+ internship (default) or mandatory summer internship",
+    )
 
 
 def _add_again(command: argparse.ArgumentParser) -> None:
@@ -281,7 +297,17 @@ def _print_match(research: Research, match: Match) -> int:
 
 
 def _profile(args: argparse.Namespace) -> int:
-    path = save_profile(Profile(name=args.name, about=args.about))
+    try:
+        profile = Profile(
+            name=args.name,
+            about=args.about,
+            kind=args.kind,
+            language=args.language or ("tr" if args.kind == "summer" else "en"),
+        )
+    except ValidationError as error:
+        print(error.errors()[0]["msg"], file=sys.stderr)
+        return 1
+    path = save_profile(profile)
     print(f"Saved to {path}")
     return 0
 
@@ -295,14 +321,14 @@ def _write(args: argparse.Namespace) -> int:
         _free("This email")
         return _print_draft(args.organisation, draft)
     research, match = load_research(args.organisation), load_match(args.organisation)
-    cv, profile = load_cv(), load_profile()
+    cv, profile = load_cv(), load_profile(args.kind)
     if research is None:
         return _unknown(args.organisation)
     if match is None or cv is None:
         print("Run first: outreach cv, outreach match", file=sys.stderr)
         return 1
     if profile is None:
-        print("No profile yet. See: outreach profile --help", file=sys.stderr)
+        print(f"No profile yet. Run: outreach profile --for {args.kind} ...", file=sys.stderr)
         return 1
     if match.decision == "skip":
         print(f"DO NOT WRITE to {research.organisation}.\nWhy: {match.reason}")
@@ -321,7 +347,7 @@ def _write(args: argparse.Namespace) -> int:
     )
     budget = Budget()
     llm = Llm(anthropic.Anthropic(), budget)
-    writer = ClaudeWriter(llm, load_examples(research.organisation))
+    writer = ClaudeWriter(llm, load_examples(research.organisation, args.kind))
 
     def save(email: Email, problems: list[str], warnings: list[str]) -> None:
         draft = SavedDraft(

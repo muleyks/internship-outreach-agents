@@ -16,6 +16,7 @@ from outreach.llm import Llm, NoAnswer
 from outreach.models import Brief, Email, Review, Strict
 
 ATTEMPTS = 2
+LANGUAGES = {"en": "English", "tr": "Turkish"}
 
 SYSTEM = """\
 You check a cold email before a student sends it under their own name. You did not write it. Find \
@@ -53,7 +54,9 @@ forced comparison between two things that are not really alike breaks this rule.
 it out loud. A sentence breaks this rule if a reader has to read it twice, or if it needs \
 knowledge of the CV. Quote the words that are unclear.
 - It uses at most two experiences. It does not list the CV.
-- It asks for one small thing: a 15-minute call about an Erasmus+ internship.
+- It asks for one small thing: a 15-minute call about {internship}.
+- It mentions no other kind of internship.
+- It is in {language} and reads like a native speaker wrote it, not like a translation.
 - The subject is concrete and shows that this is about an internship.
 - It has no flattery and no promise to solve the organisation's problems.
 - If it is addressed to a person or team, the evidence shows that they fit this work or lead the \
@@ -89,6 +92,9 @@ class ClaudeAuditor:
 
     def audit(self, email: Email, brief: Brief, cv: str) -> Review:
         evidence = brief.evidence
+        system = SYSTEM.format(
+            internship=brief.profile.internship, language=LANGUAGES[brief.profile.language]
+        )
         data = {
             "to": email.to,
             "greeting": email.greeting,
@@ -108,7 +114,7 @@ class ClaudeAuditor:
         message = {"role": "user", "content": json.dumps(data, ensure_ascii=False)}
         numbers = list(range(1, len(email.sentences) + 1))
         for _ in range(ATTEMPTS):
-            audit = self._llm.ask(SYSTEM, [message], Audit)
+            audit = self._llm.ask(system, [message], Audit)
             if [check.number for check in audit.sentences] == numbers:
                 break
         else:
